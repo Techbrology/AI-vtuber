@@ -1,0 +1,56 @@
+{
+  "name": "Unitree G1 (12-DoF legs)",
+  "source": "unitree_rl_gym deploy/pre_train/g1/motion.pt + resources/robots/g1_description (BSD-3-Clause)",
+  "scene": "scene.xml",
+
+  "sim_dt": 0.002,
+  "control_decimation": 10,
+
+  "policy": {
+    "type": "lstm_mlp",
+    "weights": "policy/motion_lstm.bin",
+    "input": 47,
+    "lstm_hidden": 64,
+    "mlp": [64, 32, 12],
+    "activation": "elu"
+  },
+  "policy_variants": {
+    "onnx": {
+      "type": "onnx",
+      "model": "policy/motion_lstm.onnx",
+      "input_name": "obs",
+      "output_name": "actions",
+      "state": [["h_in", "h_out"], ["c_in", "c_out"]]
+    }
+  },
+
+  "joints": [
+    "left_hip_pitch_joint", "left_hip_roll_joint", "left_hip_yaw_joint",
+    "left_knee_joint", "left_ankle_pitch_joint", "left_ankle_roll_joint",
+    "right_hip_pitch_joint", "right_hip_roll_joint", "right_hip_yaw_joint",
+    "right_knee_joint", "right_ankle_pitch_joint", "right_ankle_roll_joint"
+  ],
+  "kp": [100, 100, 100, 150, 40, 40, 100, 100, 100, 150, 40, 40],
+  "kd": [2, 2, 2, 4, 2, 2, 2, 2, 2, 4, 2, 2],
+  "default_angles": [-0.1, 0.0, 0.0, 0.3, -0.2, 0.0, -0.1, 0.0, 0.0, 0.3, -0.2, 0.0],
+  "action_scale": 0.25,
+
+  "observation": [
+    { "term": "base_ang_vel", "scale": 0.25 },
+    { "term": "projected_gravity" },
+    { "term": "command", "scale": [2.0, 2.0, 0.25] },
+    { "term": "joint_pos_rel", "scale": 1.0 },
+    { "term": "joint_vel", "scale": 0.05 },
+    { "term": "last_action" },
+    { "term": "gait_phase", "period": 0.8 }
+  ],
+
+  "command": {
+    "init": [0.0, 0.0, 0.0],
+    "min": [-0.6, -0.5, -1.0],
+    "max": [1.0, 0.5, 1.0]
+  },
+
+  "root_body": "pelvis",
+  "camera_target_height": 0.6
+}
