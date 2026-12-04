@@ -45,11 +45,14 @@ const bundle = await esbuild.build({
 });
 const code = bundle.outputFiles[0].text.replace(/<\/script/gi, "<\\/script");
 
-// 2. Collect assets: every robot folder plus the MuJoCo wasm.
+// 2. Collect assets: every robot folder plus the MuJoCo and onnxruntime wasm.
+//    Big optional policies are left out to keep the file small; the hosted robot.html
+//    still has them. Their names are removed from the embedded robot config too.
+const SKIP_POLICIES = { "robot/robots/g1_29": ["dance"] };
+const SKIP_FILES = new Set(["robot/robots/g1/policies/walk/motion_lstm.onnx"]);
 const assets = {};
 let rawBytes = 0, packedBytes = 0;
-function addFile(file) {
-  const data = fs.readFileSync(file);
+function addFile(file, data = fs.readFileSync(file)) {
   const gz = zlib.gzipSync(data, { level: 9 });
   assets[rel(file)] = gz.toString("base64");
   rawBytes += data.length;
@@ -58,12 +61,20 @@ function addFile(file) {
 function addDir(dir) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, entry.name);
+    const r = rel(p);
+    if (SKIP_FILES.has(r)) continue;
+    if (Object.entries(SKIP_POLICIES).some(([robot, names]) => names.some((n) => r === `${robot}/policies/${n}`))) continue;
     if (entry.isDirectory()) addDir(p);
-    else if (!/^LICENSE/.test(entry.name)) addFile(p);
+    else if (entry.name === "config.json" && SKIP_POLICIES[rel(dir)]) {
+      const cfg = JSON.parse(fs.readFileSync(p, "utf8"));
+      cfg.policies = cfg.policies.filter((n) => !SKIP_POLICIES[rel(dir)].includes(n));
+      addFile(p, Buffer.from(JSON.stringify(cfg)));
+    } else if (!/^LICENSE/.test(entry.name)) addFile(p);
   }
 }
 addDir(path.join(root, "robot/robots"));
 addFile(path.join(root, "robot/vendor/mujoco/mujoco.wasm"));
+addFile(path.join(root, "robot/vendor/onnxruntime/ort-wasm-simd-threaded.wasm"));
 
 // 3. Write the page: robot.html with the import map and module script swapped out.
 let html = fs.readFileSync(path.join(root, "robot.html"), "utf8");

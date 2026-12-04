@@ -1,12 +1,11 @@
-// MuJoCo (WASM) simulation + RL locomotion controller.
+// MuJoCo (WASM) simulation of a robot driven by switchable RL policies.
 //
 // Loads a robot folder described by config.json, copies its MJCF and mesh files into
-// MuJoCo's in-memory filesystem, and runs the same loop as unitree_rl_gym's
-// deploy_mujoco.py: PD control at every physics step, the policy every
-// `control_decimation` steps.
+// MuJoCo's in-memory filesystem, and runs the deployment loop: PD control at every
+// physics step, the active policy every `step_dt / sim_dt` physics steps.
 
 import loadMujoco from "./vendor/mujoco/mujoco.js";
-import { createPolicy } from "./policies.js";
+import { PolicyController } from "./controller.js";
 import { fetchBytes, fetchJson, isEmbedded } from "./assets.js";
 
 // Path of the wasm file relative to the page (used by the standalone build).
@@ -76,7 +75,7 @@ async function stageMjcf(mj, baseUrl, entry, root, onProgress) {
 }
 
 export class RobotSim {
-  static async load(robotUrl, { onStatus, policyOverride } = {}) {
+  static async load(robotUrl, { onStatus } = {}) {
     const baseUrl = new URL(robotUrl.endsWith("/") ? robotUrl : robotUrl + "/", location.href);
     onStatus?.("Loading MuJoCo (WebAssembly)…");
     const mj = await getMujoco();
@@ -92,191 +91,139 @@ export class RobotSim {
 
     onStatus?.("Compiling MuJoCo model…");
     const model = mj.MjModel.from_xml_path(`${root}/${cfg.scene}`);
+    const sim = new RobotSim(mj, model, cfg, baseUrl);
 
-    onStatus?.("Loading policy…");
-    if (policyOverride) {
-      const variant = cfg.policy_variants?.[policyOverride];
-      if (!variant) throw new Error(`Policy variant "${policyOverride}" not in config.policy_variants`);
-      cfg.policy = variant;
-    }
-    const policy = await createPolicy(cfg.policy, baseUrl);
-
-    return new RobotSim(mj, model, cfg, policy);
+    onStatus?.("Loading walking policy…");
+    await sim.setPolicy(cfg.default_policy);
+    return sim;
   }
 
-  constructor(mj, model, cfg, policy) {
+  constructor(mj, model, cfg, baseUrl) {
     this.mj = mj;
     this.model = model;
     this.data = new mj.MjData(model);
     this.cfg = cfg;
-    this.policy = policy;
-
+    this.baseUrl = baseUrl;
     model.opt.timestep = cfg.sim_dt;
-    this.decimation = cfg.control_decimation;
 
     // --- name lookups -----------------------------------------------------------
-    this.bodyNames = [];
-    for (let i = 0; i < model.nbody; i++) {
-      const acc = model.body(i);
-      this.bodyNames.push(acc.name);
+    const names = (count, get) => Array.from({ length: count }, (_, i) => {
+      const acc = get(i);
+      const name = acc.name;
       acc.delete();
-    }
-    const jointIndex = new Map();
-    for (let i = 0; i < model.njnt; i++) {
-      const acc = model.jnt(i);
-      jointIndex.set(acc.name, i);
-      acc.delete();
-    }
-    const actuatorForJoint = new Map();
-    for (let a = 0; a < model.nu; a++) actuatorForJoint.set(model.actuator_trnid[2 * a], a);
-
-    const nA = cfg.joints.length;
-    this.nA = nA;
-    this.qadr = new Int32Array(nA);
-    this.dadr = new Int32Array(nA);
-    this.act = new Int32Array(nA);
-    cfg.joints.forEach((name, k) => {
-      const j = jointIndex.get(name);
-      if (j === undefined) throw new Error(`Joint "${name}" not found in model`);
-      const a = actuatorForJoint.get(j);
-      if (a === undefined) throw new Error(`No actuator drives joint "${name}"`);
-      this.qadr[k] = model.jnt_qposadr[j];
-      this.dadr[k] = model.jnt_dofadr[j];
-      this.act[k] = a;
+      return name;
     });
+    this.bodyNames = names(model.nbody, (i) => model.body(i));
+    this.jointNames = names(model.njnt, (i) => model.jnt(i));
+    this.jointIndex = new Map(this.jointNames.map((n, i) => [n, i]));
+    this.actuatorForJoint = new Map();
+    for (let a = 0; a < model.nu; a++) this.actuatorForJoint.set(model.actuator_trnid[2 * a], a);
 
     // Floating base: the first free joint.
     const FREE = mj.mjtJoint.mjJNT_FREE.value;
-    let free = -1;
-    for (let j = 0; j < model.njnt; j++) if (model.jnt_type[j] === FREE) { free = j; break; }
+    const free = this.jointNames.findIndex((_, j) => model.jnt_type[j] === FREE);
     if (free < 0) throw new Error("Model has no free joint (floating base)");
     this.baseQ = model.jnt_qposadr[free];
     this.baseD = model.jnt_dofadr[free];
+    this.actuatedJointNames = this.jointNames.filter((_, j) => j !== free);
     this.rootBody = this.bodyNames.indexOf(cfg.root_body ?? this.bodyNames[1]);
+    this.anchorBody = this.bodyNames.indexOf(cfg.anchor_body ?? cfg.root_body ?? this.bodyNames[1]);
 
-    this.kp = Float64Array.from(cfg.kp);
-    this.kd = Float64Array.from(cfg.kd);
-    this.defaults = Float64Array.from(cfg.default_angles);
-    this.actionScale = cfg.action_scale;
-
-    this.obsSize = cfg.observation.reduce((s, t) => s + termSize(t, nA), 0);
-    this.obs = new Float32Array(this.obsSize);
-    this.lastAction = new Float32Array(nA);
-    this.target = Float64Array.from(this.defaults);
-
-    this.command = Float64Array.from(cfg.command?.init ?? [0, 0, 0]);
-    this.stepCount = 0;
-    this.policyMs = 0;
+    this.policies = new Map(); // name -> Promise<PolicyController>
+    this.controller = null;
+    this.command = new Float64Array(3);
     this.perturb = null; // { body, localPoint:[3], target:[3] } for mouse dragging
     this.pushes = [];
-    this.reset();
+    this.onPolicyChange = null;
+    this.resetState();
   }
 
-  reset() {
+  // ---------------------------------------------------------------- policies
+  get policyNames() {
+    return this.cfg.policies;
+  }
+
+  loadPolicy(name) {
+    if (!this.policies.has(name)) {
+      const p = PolicyController.load(this, new URL(`policies/${name}/`, this.baseUrl).href);
+      p.catch(() => this.policies.delete(name));
+      this.policies.set(name, p);
+    }
+    return this.policies.get(name);
+  }
+
+  // Switch the active policy (the robot keeps its current state).
+  async setPolicy(name) {
+    const ctrl = await this.loadPolicy(name);
+    await ctrl.start();
+    this.controller = ctrl;
+    this.controllerName = name;
+    this.onPolicyChange?.(name, ctrl);
+  }
+
+  // ---------------------------------------------------------------- state
+  resetState() {
     const { mj, model, data } = this;
     mj.mj_resetData(model, data);
-    // Start in the default standing pose.
-    for (let k = 0; k < this.nA; k++) data.qpos[this.qadr[k]] = this.defaults[k];
+    data.qpos[this.baseQ + 2] = this.cfg.init_height ?? data.qpos[this.baseQ + 2];
+    const pose = this.cfg.init_pose ?? {};
+    for (const [name, value] of Object.entries(pose)) {
+      const j = this.jointIndex.get(name);
+      if (j !== undefined) data.qpos[model.jnt_qposadr[j]] = value;
+    }
     mj.mj_forward(model, data);
-    this.policy.reset();
-    this.lastAction.fill(0);
-    this.target.set(this.defaults);
-    this.stepCount = 0;
     this.pushes = [];
+  }
+
+  async reset() {
+    this.resetState();
+    this.command.fill(0);
+    await this.setPolicy(this.cfg.default_policy);
   }
 
   get time() {
     return this.data.time;
   }
 
-  buildObservation() {
-    const { data, obs, nA } = this;
-    const q = data.qpos, v = data.qvel;
-    let i = 0;
-    for (const t of this.cfg.observation) {
-      switch (t.term) {
-        case "base_ang_vel": { // body frame for MuJoCo free joints
-          const s = t.scale ?? 1;
-          for (let k = 0; k < 3; k++) obs[i++] = v[this.baseD + 3 + k] * s;
-          break;
-        }
-        case "base_lin_vel": { // rotate world linear velocity into the body frame
-          const s = t.scale ?? 1;
-          const b = this.worldToBody([v[this.baseD], v[this.baseD + 1], v[this.baseD + 2]]);
-          for (let k = 0; k < 3; k++) obs[i++] = b[k] * s;
-          break;
-        }
-        case "projected_gravity": {
-          const w = q[this.baseQ + 3], x = q[this.baseQ + 4], y = q[this.baseQ + 5], z = q[this.baseQ + 6];
-          obs[i++] = 2 * (-z * x + w * y);
-          obs[i++] = -2 * (z * y + w * x);
-          obs[i++] = 1 - 2 * (w * w + z * z);
-          break;
-        }
-        case "command": {
-          const s = t.scale ?? [1, 1, 1];
-          for (let k = 0; k < 3; k++) obs[i++] = this.command[k] * (Array.isArray(s) ? s[k] : s);
-          break;
-        }
-        case "joint_pos_rel": {
-          const s = t.scale ?? 1;
-          for (let k = 0; k < nA; k++) obs[i++] = (q[this.qadr[k]] - this.defaults[k]) * s;
-          break;
-        }
-        case "joint_vel": {
-          const s = t.scale ?? 1;
-          for (let k = 0; k < nA; k++) obs[i++] = v[this.dadr[k]] * s;
-          break;
-        }
-        case "last_action":
-          for (let k = 0; k < nA; k++) obs[i++] = this.lastAction[k];
-          break;
-        case "gait_phase": {
-          const phase = (data.time % t.period) / t.period;
-          obs[i++] = Math.sin(2 * Math.PI * phase);
-          obs[i++] = Math.cos(2 * Math.PI * phase);
-          break;
-        }
-        default:
-          throw new Error(`Unknown observation term "${t.term}"`);
-      }
-    }
-    return obs;
-  }
-
-  worldToBody(vec) {
-    const q = this.data.qpos;
-    const w = q[this.baseQ + 3], x = -q[this.baseQ + 4], y = -q[this.baseQ + 5], z = -q[this.baseQ + 6];
-    // rotate vec by conjugate quaternion
-    const [vx, vy, vz] = vec;
-    const tx = 2 * (y * vz - z * vy), ty = 2 * (z * vx - x * vz), tz = 2 * (x * vy - y * vx);
-    return [vx + w * tx + (y * tz - z * ty), vy + w * ty + (z * tx - x * tz), vz + w * tz + (x * ty - y * tx)];
-  }
-
-  // Advance one control period: run the policy, then `decimation` physics steps.
+  // Advance one policy period. When a motion clip finishes, hand back to the walking policy.
   async controlStep() {
-    const obs = this.buildObservation();
-    const t0 = performance.now();
-    const action = await this.policy.act(obs);
-    this.policyMs = 0.9 * this.policyMs + 0.1 * (performance.now() - t0);
-    for (let k = 0; k < this.nA; k++) {
-      this.lastAction[k] = action[k];
-      this.target[k] = action[k] * this.actionScale + this.defaults[k];
+    const ctrl = this.controller;
+    await ctrl.control();
+    const n = Math.max(1, Math.round(ctrl.spec.step_dt / this.cfg.sim_dt));
+    for (let s = 0; s < n; s++) {
+      ctrl.applyPD();
+      this.applyExternalForces();
+      this.mj.mj_step(this.model, this.data);
     }
-    for (let s = 0; s < this.decimation; s++) this.physicsStep();
+    if (ctrl.done && this.controller === ctrl) await this.setPolicy(this.cfg.default_policy);
   }
 
-  physicsStep() {
-    const { mj, model, data } = this;
-    const q = data.qpos, v = data.qvel, ctrl = data.ctrl;
-    for (let k = 0; k < this.nA; k++) {
-      ctrl[this.act[k]] = (this.target[k] - q[this.qadr[k]]) * this.kp[k] - v[this.dadr[k]] * this.kd[k];
-    }
-    this.applyExternalForces();
-    mj.mj_step(model, data);
-    this.stepCount++;
+  // ---------------------------------------------------------------- frames
+  baseQuat() {
+    const q = this.data.qpos, b = this.baseQ;
+    return [q[b + 3], q[b + 4], q[b + 5], q[b + 6]];
   }
 
+  anchorPose() {
+    const { xpos, xquat } = this.data, b = this.anchorBody;
+    return {
+      pos: [xpos[3 * b], xpos[3 * b + 1], xpos[3 * b + 2]],
+      quat: [xquat[4 * b], xquat[4 * b + 1], xquat[4 * b + 2], xquat[4 * b + 3]],
+    };
+  }
+
+  rootPosition() {
+    const q = this.data.qpos;
+    return [q[this.baseQ], q[this.baseQ + 1], q[this.baseQ + 2]];
+  }
+
+  hasFallen() {
+    const q = this.data.qpos, b = this.baseQ;
+    const x = q[b + 4], y = q[b + 5];
+    return 1 - 2 * (x * x + y * y) < 0.3; // body z-axis . world z
+  }
+
+  // ---------------------------------------------------------------- perturbations
   // Mouse-drag spring and timed pushes, written into xfrc_applied (world frame, at body CoM).
   applyExternalForces() {
     const { model, data } = this;
@@ -285,9 +232,7 @@ export class RobotSim {
 
     const now = data.time;
     this.pushes = this.pushes.filter((p) => p.until > now);
-    for (const p of this.pushes) {
-      for (let k = 0; k < 3; k++) xfrc[6 * p.body + k] += p.force[k];
-    }
+    for (const p of this.pushes) for (let k = 0; k < 3; k++) xfrc[6 * p.body + k] += p.force[k];
 
     const g = this.perturb;
     if (!g) return;
@@ -297,13 +242,11 @@ export class RobotSim {
     g.prev = p;
     const mass = model.body_subtreemass[b];
     const stiff = 120 * mass, damp = 2 * Math.sqrt(stiff * mass) * 0.6;
-    const F = [0, 0, 0];
-    for (let k = 0; k < 3; k++) F[k] = stiff * (g.target[k] - p[k]) - damp * vel[k];
+    const F = [0, 1, 2].map((k) => stiff * (g.target[k] - p[k]) - damp * vel[k]);
     const maxF = 60 * mass;
     const mag = Math.hypot(...F);
     if (mag > maxF) for (let k = 0; k < 3; k++) F[k] *= maxF / mag;
-    const c = [data.xipos[3 * b], data.xipos[3 * b + 1], data.xipos[3 * b + 2]];
-    const r = [p[0] - c[0], p[1] - c[1], p[2] - c[2]];
+    const r = [0, 1, 2].map((k) => p[k] - data.xipos[3 * b + k]);
     const T = [r[1] * F[2] - r[2] * F[1], r[2] * F[0] - r[0] * F[2], r[0] * F[1] - r[1] * F[0]];
     for (let k = 0; k < 3; k++) {
       xfrc[6 * b + k] += F[k];
@@ -314,15 +257,13 @@ export class RobotSim {
   bodyPointWorld(b, local) {
     const { xpos, xmat } = this.data;
     const R = xmat.subarray(9 * b, 9 * b + 9);
-    return [0, 1, 2].map(
-      (r) => xpos[3 * b + r] + R[3 * r] * local[0] + R[3 * r + 1] * local[1] + R[3 * r + 2] * local[2]
-    );
+    return [0, 1, 2].map((r) => xpos[3 * b + r] + R[3 * r] * local[0] + R[3 * r + 1] * local[1] + R[3 * r + 2] * local[2]);
   }
 
   bodyPointLocal(b, world) {
     const { xpos, xmat } = this.data;
     const R = xmat.subarray(9 * b, 9 * b + 9);
-    const d = [world[0] - xpos[3 * b], world[1] - xpos[3 * b + 1], world[2] - xpos[3 * b + 2]];
+    const d = [0, 1, 2].map((k) => world[k] - xpos[3 * b + k]);
     return [0, 1, 2].map((c) => R[c] * d[0] + R[3 + c] * d[1] + R[6 + c] * d[2]);
   }
 
@@ -335,20 +276,8 @@ export class RobotSim {
     });
   }
 
-  rootPosition() {
-    const q = this.data.qpos;
-    return [q[this.baseQ], q[this.baseQ + 1], q[this.baseQ + 2]];
-  }
-
-  hasFallen() {
-    const q = this.data.qpos;
-    const w = q[this.baseQ + 3], x = q[this.baseQ + 4], y = q[this.baseQ + 5], z = q[this.baseQ + 6];
-    const upZ = 1 - 2 * (x * x + y * y); // body z-axis . world z
-    return upZ < 0.3;
-  }
-
-  // World-space pose of every body (MuJoCo Z-up frame). Intended for retargeting
-  // onto other skeletons (e.g. a VRM avatar).
+  // World-space pose of every body (MuJoCo Z-up frame), for retargeting onto other
+  // skeletons such as a VRM avatar.
   bodyPoses() {
     const { xpos, xquat } = this.data;
     return this.bodyNames.map((name, b) => ({
@@ -360,24 +289,6 @@ export class RobotSim {
 
   jointAngles() {
     const q = this.data.qpos;
-    return Object.fromEntries(this.cfg.joints.map((n, k) => [n, q[this.qadr[k]]]));
-  }
-}
-
-function termSize(t, nA) {
-  switch (t.term) {
-    case "base_ang_vel":
-    case "base_lin_vel":
-    case "projected_gravity":
-    case "command":
-      return 3;
-    case "joint_pos_rel":
-    case "joint_vel":
-    case "last_action":
-      return nA;
-    case "gait_phase":
-      return 2;
-    default:
-      throw new Error(`Unknown observation term "${t.term}"`);
+    return Object.fromEntries(this.actuatedJointNames.map((n) => [n, q[this.model.jnt_qposadr[this.jointIndex.get(n)]]]));
   }
 }

@@ -1,0 +1,68 @@
+{
+  "name": "Unitree G1 (29-DoF, full body)",
+  "source": "Model: unitree_mujoco (BSD-3-Clause). Policies: unitree_rl_lab (Apache-2.0) and BeyondMimic policies via RoboJuDo (CC BY 4.0).",
+  "scene": "scene.xml",
+  "sim_dt": 0.005,
+  "root_body": "pelvis",
+  "anchor_body": "torso_link",
+  "init_height": 0.8,
+  "camera_target_height": 0.7,
+  "init_pose": {
+    "left_hip_pitch_joint": -0.1,
+    "right_hip_pitch_joint": -0.1,
+    "waist_yaw_joint": 0.0,
+    "left_hip_roll_joint": 0.0,
+    "right_hip_roll_joint": 0.0,
+    "waist_roll_joint": 0.0,
+    "left_hip_yaw_joint": 0.0,
+    "right_hip_yaw_joint": 0.0,
+    "waist_pitch_joint": 0.0,
+    "left_knee_joint": 0.3,
+    "right_knee_joint": 0.3,
+    "left_shoulder_pitch_joint": 0.3,
+    "right_shoulder_pitch_joint": 0.3,
+    "left_ankle_pitch_joint": -0.2,
+    "right_ankle_pitch_joint": -0.2,
+    "left_shoulder_roll_joint": 0.25,
+    "right_shoulder_roll_joint": -0.25,
+    "left_ankle_roll_joint": 0.0,
+    "right_ankle_roll_joint": 0.0,
+    "left_shoulder_yaw_joint": 0.0,
+    "right_shoulder_yaw_joint": 0.0,
+    "left_elbow_joint": 0.97,
+    "right_elbow_joint": 0.97,
+    "left_wrist_roll_joint": 0.15,
+    "right_wrist_roll_joint": -0.15,
+    "left_wrist_pitch_joint": 0.0,
+    "right_wrist_pitch_joint": 0.0,
+    "left_wrist_yaw_joint": 0.0,
+    "right_wrist_yaw_joint": 0.0
+  },
+  "default_policy": "walk",
+  "policies": [
+    "walk",
+    "waltz",
+    "violin",
+    "dance_102",
+    "gangnam_style",
+    "jump",
+    "dance"
+  ],
+  "command": {
+    "init": [
+      0,
+      0,
+      0
+    ],
+    "min": [
+      -0.5,
+      -0.3,
+      -0.2
+    ],
+    "max": [
+      1.0,
+      0.3,
+      0.2
+    ]
+  }
+}

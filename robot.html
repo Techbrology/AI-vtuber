@@ -76,6 +76,17 @@
         z-index: 10;
       }
       #loading.error { color: #b42318; white-space: pre-wrap; padding: 24px; text-align: left; font-family: ui-monospace, monospace; font-size: 13px; }
+      #moves { left: 12px; top: 140px; width: 230px; }
+      #moves h2 { font-size: 13px; margin: 0 0 8px; }
+      #move-list { display: grid; gap: 5px; }
+      #move-list button { text-align: left; display: flex; justify-content: space-between; align-items: center; }
+      #move-list button small { color: #7b8794; font-size: 11px; }
+      #move-list button.on small { color: #cbd2d9; }
+      #move-list button.loading { opacity: 0.6; }
+      #move-progress { height: 4px; border-radius: 2px; background: #e4e7eb; margin-top: 8px; overflow: hidden; }
+      #move-progress div { height: 100%; width: 0; background: #e8590c; }
+      #move-desc { color: #52606d; font-size: 12px; margin-top: 6px; min-height: 16px; }
+      .other-robot { display: block; margin-top: 10px; font-size: 12px; color: #52606d; }
       #fallen {
         position: fixed; left: 50%; top: 18px; transform: translateX(-50%);
         display: none;
@@ -88,9 +99,17 @@
 
     <div id="stats" class="panel">…</div>
 
+    <div id="moves" class="panel">
+      <h2>Moves</h2>
+      <div id="move-list"></div>
+      <div id="move-progress"><div></div></div>
+      <div id="move-desc"></div>
+      <a class="other-robot" id="other-robot" href="#"></a>
+    </div>
+
     <div id="controls" class="panel">
       <h1 id="robot-name">Robot</h1>
-      <div class="sub">MuJoCo physics + RL walking policy, all running in your browser.</div>
+      <div class="sub">MuJoCo physics + RL policies, all running in your browser.</div>
 
       <div class="row"><label for="vx">Forward</label><input id="vx" type="range" step="0.05" /><output for="vx"></output></div>
       <div class="row"><label for="vy">Sideways</label><input id="vy" type="range" step="0.05" /><output for="vy"></output></div>
@@ -111,7 +130,7 @@
       <b>Walk:</b> <kbd>W</kbd><kbd>S</kbd> forward/back, <kbd>A</kbd><kbd>D</kbd> sideways,
       <kbd>Q</kbd><kbd>E</kbd> turn (or arrow keys). <kbd>Space</kbd> stop.<br />
       <b>Drag the robot</b> to pull it around with a spring. Drag elsewhere to orbit, scroll to zoom.<br />
-      <kbd>P</kbd> push · <kbd>R</kbd> reset
+      <kbd>1</kbd>–<kbd>9</kbd> pick a move · <kbd>P</kbd> push · <kbd>R</kbd> reset
     </div>
 
     <div id="fallen" class="panel">The robot fell over. Press <kbd>R</kbd> to reset.</div>

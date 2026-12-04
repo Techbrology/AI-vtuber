@@ -1,26 +1,37 @@
 # AI-vtuber
 its cool
 
-## Robot locomotion in the browser (`robot.html`)
+## Robot locomotion and dancing in the browser (`robot.html`)
 
-A physically simulated humanoid that walks with a real robotics RL policy, entirely
-client-side: no server, no Python, no GPU needed.
+A physically simulated humanoid driven by real robotics RL policies, entirely client-side:
+no server, no Python, no GPU needed.
 
 - **Physics:** [MuJoCo](https://github.com/google-deepmind/mujoco) 4.1, official WebAssembly build (`@mujoco/mujoco`)
-- **Robot:** Unitree G1, 12-DoF legs, from [unitree_rl_gym](https://github.com/unitreerobotics/unitree_rl_gym) (BSD-3-Clause). Meshes decimated to ~60k triangles / 3 MB.
-- **Brain:** Unitree's pretrained G1 walking policy (`deploy/pre_train/g1/motion.pt`): an LSTM (47→64) plus an MLP (64→32→12), about 31k parameters (125 KB).
-  It runs at 50 Hz in plain JavaScript in about 0.1 ms per step. It is also exported to ONNX so other ONNX policies can be swapped in.
+- **Robot:** Unitree G1, full body (29 joints), from [unitree_mujoco](https://github.com/unitreerobotics/unitree_mujoco). Meshes decimated to 2 MB.
+- **Policies** (ONNX, run with onnxruntime-web, about 0.2 ms per step at 50 Hz):
+
+| Move | What it is | Source |
+|---|---|---|
+| Walk | steerable walking with natural arm swing | Unitree `unitree_rl_lab` |
+| Waltz, Violin, Jump, Long dance (2 min) | motion-capture clips tracked by RL ([BeyondMimic](https://github.com/HybridRobotics/whole_body_tracking)) | [RoboJuDo](https://github.com/HansZ8/RoboJuDo) |
+| Dance 102, Gangnam Style | motion-capture dances tracked by RL | Unitree `unitree_rl_lab` |
+
+  Pick a move and the robot switches policy on the spot. When a dance ends it goes back to
+  walking. Every move was checked in Python MuJoCo and in the browser: each finishes without
+  falling, and the robot stays within about 4 to 6° per joint of the motion-capture pose.
+- **Original legs-only G1** (Unitree's `unitree_rl_gym` LSTM walking policy, run in plain JS) is
+  still available via the link in the Moves panel, or `?robot=robot/robots/g1/`.
 - **Rendering:** three.js r170
 
-Total download is about 10 MB, mostly the MuJoCo WASM file (6 MB).
+Sources and licenses are listed in `robot/robots/g1_29/NOTICE.md`.
 
 ### Run it
 
 Nothing to install, and no backend: physics and AI both run inside the browser.
 
-- **Easiest:** double-click **`robot-standalone.html`**. It's one 5 MB file with the code, physics
-  engine, robot and AI model built in. It works offline, straight from disk, and you can copy it
-  anywhere or email it.
+- **Easiest:** double-click **`robot-standalone.html`**. It's one 22 MB file with the code, physics
+  engine, robots and policies built in. It works offline, straight from disk, and you can copy it
+  anywhere. It leaves out the 7 MB "Long dance" to save space.
 - **From the source files:** `robot.html` loads the separate files in `robot/`, which browsers only
   allow over http(s). Host the repo on any static host, such as GitHub Pages, or run any local
   static server. It is just a file server; no code runs on it.
@@ -42,6 +53,7 @@ npm run build:standalone
 | `Space` | stop |
 | drag the robot | pull it with a spring (it will try to keep its balance) |
 | drag elsewhere / scroll | orbit / zoom |
+| `1`–`9` / Moves panel | switch move (walk, waltz, violin, dances, jump) |
 | `P` | random shove |
 | `R` | reset |
 | `.` | pause |
@@ -54,43 +66,53 @@ URL options:
 
 ### How it works
 
-Same loop as `unitree_rl_gym/deploy/deploy_mujoco/deploy_mujoco.py`:
+Each move is a policy folder with a `policy.json`:
 
-1. Every 2 ms physics step: PD control, `torque = kp·(target − q) − kd·q̇` for each leg joint.
-2. Every 10th step (50 Hz), the policy reads a 47-number observation and outputs 12 joint
-   position offsets, giving `target = default_angle + 0.25·action`.
-   The observation is made of body angular velocity, gravity direction, velocity command,
-   joint positions and velocities, the last action, and a gait-phase clock.
+- joint order, PD gains and default pose
+- action scale
+- the observation layout: which terms, their scales, and how many past steps each keeps
+- optionally, a motion clip to track
 
-The browser version was checked against a Python MuJoCo reference run: after 10 s walking at
-0.5 m/s, the robot is at x = 4.58 m in the browser and 4.59 m in Python.
+Every physics step applies PD torques toward the policy's joint targets. Every 20 ms the policy reads
+the robot's state and outputs new targets. This is the same loop Unitree's own deploy code runs on
+the real robot.
+
+Dance policies also see the motion-capture reference for the current moment. Unitree's dances read
+it from a CSV file; the BeyondMimic policies carry the whole clip inside the ONNX file and return
+the reference pose for a given time step.
 
 ### Files
 
 ```
 robot-standalone.html       generated single-file build (open directly, no server)
 robot.html                  page + UI
-robot/assets.js             loads files from the embedded bundle, or over fetch()
-robot/main.js               app loop, keyboard, drag-to-pull, stats
-robot/sim.js                MuJoCo loading (MJCF + meshes → MEMFS), observation builder, PD control
-robot/policies.js           policy runners: lstm_mlp / mlp in plain JS, onnx via onnxruntime-web
+robot/main.js               app loop, Moves panel, keyboard, drag-to-pull, stats
+robot/sim.js                MuJoCo loading (MJCF + meshes -> MEMFS), physics, policy switching
+robot/controller.js         generic policy controller: observations, history, motion clips, PD
+robot/policies.js           network runners: ONNX (onnxruntime-web) and plain-JS LSTM/MLP
+robot/quat.js               quaternion helpers
 robot/renderer.js           three.js scene built from the MuJoCo model (any MJCF)
-robot/robots/g1/            config.json, scene.xml, g1_12dof.xml, meshes/, policy/
-robot/vendor/               three.js r170, MuJoCo WASM 4.1.0
+robot/assets.js             loads files from the embedded bundle, or over fetch()
+robot/robots/g1_29/         full-body G1: config.json, MJCF, meshes, policies/<move>/
+robot/robots/g1/            legs-only G1 (original)
+robot/vendor/               three.js r170, MuJoCo WASM 4.1.0, onnxruntime-web 1.31.1
 tools/build-standalone.mjs  builds robot-standalone.html (esbuild + gzip/base64 assets)
 ```
 
-### Using another robot or policy
+### Adding a move or a robot
 
-Make a folder with an MJCF scene and a `config.json` like `robot/robots/g1/config.json`, then
-open `robot.html?robot=robot/robots/<name>/`. The config gives:
+Add `robot/robots/<robot>/policies/<move>/` with the ONNX file and a `policy.json`, copying one of
+the existing ones, then list the move in that robot's `config.json`.
 
-- the joint order the policy expects, with `kp`, `kd`, `default_angles` and `action_scale`
-- the observation layout, as a list of terms: `base_ang_vel`, `base_lin_vel`, `projected_gravity`,
-  `command`, `joint_pos_rel`, `joint_vel`, `last_action`, `gait_phase`, each with an optional scale
-- the policy:
-  - `{"type": "onnx", "model": "policy.onnx"}` for the usual Unitree / IsaacLab export
-  - `lstm_mlp` / `mlp` with a raw float32 weights file
+Observation terms you can use:
+
+- `base_ang_vel`, `base_lin_vel`, `projected_gravity`
+- `velocity_command`
+- `joint_pos_rel`, `joint_vel`, `last_action`, `gait_phase`
+- `motion_command`, `motion_anchor_pos_b`, `motion_anchor_ori_b`
+
+Each term takes an optional `scale` and `history`. Policies exported by IsaacLab, `unitree_rl_lab`
+or BeyondMimic map onto these directly.
 
 ### Next: VRM overlay
 
@@ -108,6 +130,10 @@ retarget each frame:
 | `*_hip_*` | `leftUpperLeg` / `rightUpperLeg` |
 | `*_knee_link` | `leftLowerLeg` / `rightLowerLeg` |
 | `*_ankle_*` | `leftFoot` / `rightFoot` |
+| `torso_link` | `spine` / `chest` |
+| `*_shoulder_*` | `leftUpperArm` / `rightUpperArm` |
+| `*_elbow_link` | `leftLowerArm` / `rightLowerArm` |
+| `*_wrist_*` | `leftHand` / `rightHand` |
 
-The VRM's leg lengths should be scaled to the G1 (hip-to-ground ≈ 0.77 m). Arms would keep the
-existing procedural idle animation, since this policy only drives the legs.
+The VRM's limb lengths should be scaled to the G1 (hip-to-ground ≈ 0.77 m). The full-body robot
+moves its arms and waist too, so the whole avatar can follow the dances.
