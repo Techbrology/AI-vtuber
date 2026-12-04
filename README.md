@@ -16,13 +16,21 @@ Total download is about 10 MB, mostly the MuJoCo WASM file (6 MB).
 
 ### Run it
 
-The page uses ES modules and WASM, so serve the folder; opening it as a `file://` won't work:
+Nothing to install, and no backend: physics and AI both run inside the browser.
+
+- **Easiest:** double-click **`robot-standalone.html`**. It's one 5 MB file with the code, physics
+  engine, robot and AI model built in. It works offline, straight from disk, and you can copy it
+  anywhere or email it.
+- **From the source files:** `robot.html` loads the separate files in `robot/`, which browsers only
+  allow over http(s). Host the repo on any static host, such as GitHub Pages, or run any local
+  static server. It is just a file server; no code runs on it.
+
+After changing anything in `robot/`, rebuild the standalone file:
 
 ```
-python -m http.server 8000
+npm install
+npm run build:standalone
 ```
-
-Then open <http://localhost:8000/robot.html>. It also works as-is on GitHub Pages.
 
 ### Controls
 
@@ -60,13 +68,16 @@ The browser version was checked against a Python MuJoCo reference run: after 10 
 ### Files
 
 ```
+robot-standalone.html       generated single-file build (open directly, no server)
 robot.html                  page + UI
+robot/assets.js             loads files from the embedded bundle, or over fetch()
 robot/main.js               app loop, keyboard, drag-to-pull, stats
 robot/sim.js                MuJoCo loading (MJCF + meshes → MEMFS), observation builder, PD control
 robot/policies.js           policy runners: lstm_mlp / mlp in plain JS, onnx via onnxruntime-web
 robot/renderer.js           three.js scene built from the MuJoCo model (any MJCF)
 robot/robots/g1/            config.json, scene.xml, g1_12dof.xml, meshes/, policy/
 robot/vendor/               three.js r170, MuJoCo WASM 4.1.0
+tools/build-standalone.mjs  builds robot-standalone.html (esbuild + gzip/base64 assets)
 ```
 
 ### Using another robot or policy

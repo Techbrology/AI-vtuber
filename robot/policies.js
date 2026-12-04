@@ -13,6 +13,8 @@
 // "onnx": any ONNX policy, run with onnxruntime-web (loaded on demand from a CDN).
 //   Optional recurrent state is passed as input/output pairs, e.g. [["h_in","h_out"]].
 
+import { fetchBytes } from "./assets.js";
+
 const ORT_URL = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.wasm.min.mjs";
 
 export async function createPolicy(cfg, baseUrl) {
@@ -28,9 +30,8 @@ export async function createPolicy(cfg, baseUrl) {
 }
 
 async function fetchFloats(url) {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`Failed to load ${url}: ${res.status}`);
-  return new Float32Array(await res.arrayBuffer());
+  const bytes = await fetchBytes(url);
+  return new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4);
 }
 
 const activations = {
@@ -133,7 +134,8 @@ async function createDensePolicy(cfg, baseUrl) {
 async function createOnnxPolicy(cfg, baseUrl) {
   const ort = await import(/* @vite-ignore */ cfg.ort_url ?? ORT_URL);
   ort.env.wasm.numThreads = 1;
-  const session = await ort.InferenceSession.create(new URL(cfg.model, baseUrl).href, {
+  const modelBytes = await fetchBytes(new URL(cfg.model, baseUrl));
+  const session = await ort.InferenceSession.create(modelBytes, {
     executionProviders: ["wasm"],
   });
   const inName = cfg.input_name ?? session.inputNames[0];

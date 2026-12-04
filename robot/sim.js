@@ -7,17 +7,19 @@
 
 import loadMujoco from "./vendor/mujoco/mujoco.js";
 import { createPolicy } from "./policies.js";
+import { fetchBytes, fetchJson, isEmbedded } from "./assets.js";
+
+// Path of the wasm file relative to the page (used by the standalone build).
+const MUJOCO_WASM = "robot/vendor/mujoco/mujoco.wasm";
 
 let mujocoPromise = null;
 export function getMujoco() {
-  mujocoPromise ??= loadMujoco();
+  mujocoPromise ??= (async () => {
+    // In the standalone file the wasm is embedded; hand it to Emscripten directly.
+    if (isEmbedded(MUJOCO_WASM)) return loadMujoco({ wasmBinary: await fetchBytes(MUJOCO_WASM) });
+    return loadMujoco();
+  })();
   return mujocoPromise;
-}
-
-async function fetchBytes(url) {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`Failed to load ${url}: ${res.status}`);
-  return new Uint8Array(await res.arrayBuffer());
 }
 
 // Copy an MJCF file and everything it references (includes, meshes, textures)
@@ -80,7 +82,7 @@ export class RobotSim {
     const mj = await getMujoco();
 
     onStatus?.("Loading robot config…");
-    const cfg = await (await fetch(new URL("config.json", baseUrl))).json();
+    const cfg = await fetchJson(new URL("config.json", baseUrl));
 
     onStatus?.("Loading robot model and meshes…");
     const root = "/robot_" + Math.random().toString(36).slice(2, 8);

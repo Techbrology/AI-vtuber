@@ -1,0 +1,11 @@
+{
+  "name": "ai-vtuber",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:standalone": "node tools/build-standalone.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}
