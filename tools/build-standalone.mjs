@@ -1,8 +1,10 @@
-// Builds robot-standalone.html: one self-contained file (code, MuJoCo wasm, robot
-// meshes, policy) that runs by double-clicking it, without any web server.
+// 1. Stamps robot.html with a version hash of everything under robot/, so browsers
+//    (and GitHub Pages' 10-minute cache) never mix old and new files after an update.
+// 2. Builds robot-standalone.html: one self-contained file (code, MuJoCo wasm, robot
+//    meshes, policies) that runs by double-clicking it, without any web server.
 //
 //   npm install
-//   npm run build:standalone
+//   npm run build
 //
 // The code is bundled with esbuild. Assets are gzipped, base64-encoded and put in a
 // JSON <script> block, which robot/assets.js reads in place of fetch().
@@ -11,10 +13,38 @@ import * as esbuild from "esbuild";
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
+import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const rel = (p) => path.relative(root, p).split(path.sep).join("/");
+
+// 0. Version-stamp robot.html.
+const listFiles = (dir) =>
+  fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? listFiles(path.join(dir, e.name)) : [path.join(dir, e.name)]
+  );
+const robotFiles = listFiles(path.join(root, "robot")).sort();
+const hash = crypto.createHash("sha256");
+for (const f of robotFiles) hash.update(rel(f)).update(fs.readFileSync(f));
+const version = hash.digest("hex").slice(0, 10);
+{
+  const htmlPath = path.join(root, "robot.html");
+  let page = fs.readFileSync(htmlPath, "utf8");
+  const modules = robotFiles.map(rel).filter((f) => /\.m?js$/.test(f) && !f.startsWith("robot/vendor/three/addons/"));
+  const imports = {
+    three: `./robot/vendor/three/three.module.min.js?v=${version}`,
+    "three/addons/": "./robot/vendor/three/addons/",
+    ...Object.fromEntries(modules.map((f) => [`./${f}`, `./${f}?v=${version}`])),
+  };
+  const mapJson = JSON.stringify({ imports }, null, 2).replace(/\n/g, "\n      ");
+  page = page.replace(/<script type="importmap">[\s\S]*?<\/script>/, `<script type="importmap">\n      ${mapJson}\n    </script>`);
+  page = page.replace(/<meta name="robot-version"[^>]*>\s*/, "");
+  page = page.replace("<head>", `<head>\n    <meta name="robot-version" content="${version}" />`);
+  page = page.replace(/<script type="module" src="\.\/robot\/main\.js[^"]*"><\/script>/, `<script type="module" src="./robot/main.js?v=${version}"></script>`);
+  fs.writeFileSync(htmlPath, page);
+  console.log(`Stamped robot.html with version ${version}`);
+}
 
 // 1. Bundle the app. Resolve the import map entries the way the browser would.
 const importMap = {
@@ -80,7 +110,7 @@ addFile(path.join(root, "robot/vendor/onnxruntime/ort-wasm-simd-threaded.wasm"))
 let html = fs.readFileSync(path.join(root, "robot.html"), "utf8");
 html = html.replace(/\s*<script type="importmap">[\s\S]*?<\/script>/, "");
 html = html.replace(
-  /<script type="module" src="\.\/robot\/main\.js"><\/script>/,
+  /<script type="module" src="\.\/robot\/main\.js[^"]*"><\/script>/,
   () =>
     `<script type="application/json" id="embedded-assets">${JSON.stringify(assets)}</script>\n` +
     `    <script type="module">${code}</script>`

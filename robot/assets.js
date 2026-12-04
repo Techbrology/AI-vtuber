@@ -20,6 +20,17 @@ function keyFor(url) {
   return full.startsWith(base) ? decodeURIComponent(full.slice(base.length)) : null;
 }
 
+// robot.html carries a version stamp (written by tools/build-standalone.mjs); adding it to
+// every request keeps cached files from an older version from mixing with new ones.
+const version = typeof document !== "undefined" && document.querySelector('meta[name="robot-version"]')?.content;
+export function versioned(url) {
+  if (!version) return url;
+  const u = new URL(url, document.baseURI);
+  if (u.origin !== location.origin || u.protocol === "file:") return url;
+  u.searchParams.set("v", version);
+  return u.href;
+}
+
 export function isEmbedded(url) {
   const assets = embeddedAssets();
   return !!assets && keyFor(url) in assets;
@@ -39,7 +50,7 @@ export async function fetchBytes(url) {
     const key = keyFor(url);
     if (key in assets) return gunzipBase64(assets[key]);
   }
-  const res = await fetch(url);
+  const res = await fetch(versioned(url));
   if (!res.ok) throw new Error(`Failed to load ${url}: ${res.status}`);
   return new Uint8Array(await res.arrayBuffer());
 }

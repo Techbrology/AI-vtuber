@@ -36,11 +36,12 @@ Nothing to install, and no backend: physics and AI both run inside the browser.
   allow over http(s). Host the repo on any static host, such as GitHub Pages, or run any local
   static server. It is just a file server; no code runs on it.
 
-After changing anything in `robot/`, rebuild the standalone file:
+After changing anything in `robot/`, run the build. It re-stamps `robot.html` with a version, so
+browsers never mix cached old files with new ones, and it rebuilds the standalone file:
 
 ```
 npm install
-npm run build:standalone
+npm run build
 ```
 
 ### Controls

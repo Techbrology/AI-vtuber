@@ -12,7 +12,7 @@
 //   [lstm_mlp only] W_ih [4H, In], W_hh [4H, H], b_ih [4H], b_hh [4H]  (PyTorch gate order i, f, g, o)
 //   then each MLP layer: W [out, in], b [out]
 
-import { fetchBytes, isEmbedded } from "./assets.js";
+import { fetchBytes, isEmbedded, versioned } from "./assets.js";
 
 const ORT_WASM = "robot/vendor/onnxruntime/ort-wasm-simd-threaded.wasm";
 
@@ -33,7 +33,7 @@ function loadOrt() {
     ort.env.wasm.numThreads = 1; // no cross-origin isolation needed
     ort.env.wasm.proxy = false;
     if (isEmbedded(ORT_WASM)) ort.env.wasm.wasmBinary = await fetchBytes(ORT_WASM);
-    else ort.env.wasm.wasmPaths = { wasm: new URL(ORT_WASM, document.baseURI).href };
+    else ort.env.wasm.wasmPaths = { wasm: versioned(new URL(ORT_WASM, document.baseURI).href) };
     return ort;
   })();
   return ortPromise;

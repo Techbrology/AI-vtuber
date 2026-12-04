@@ -52,7 +52,13 @@ async function main() {
   const moveList = $("move-list");
   const buttons = new Map();
   const specs = await Promise.all(
-    sim.policyNames.map((n) => fetchJson(new URL(`policies/${n}/policy.json`, sim.baseUrl)).catch(() => null))
+    sim.policyNames.map((n) =>
+      fetchJson(new URL(`policies/${n}/policy.json`, sim.baseUrl)).catch((e) => {
+        console.error(e);
+        $("move-desc").textContent = `Couldn't load move "${n}": ${e.message}`;
+        return null;
+      })
+    )
   );
   sim.policyNames.forEach((name, i) => {
     const spec = specs[i];

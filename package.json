@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build": "node tools/build-standalone.mjs",
     "build:standalone": "node tools/build-standalone.mjs"
   },
   "devDependencies": {
