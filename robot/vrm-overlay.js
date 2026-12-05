@@ -58,6 +58,10 @@ const ARM_OUT = 0.2;
 // Lowering a T-pose arm makes the shoulder slope down; lifting the clavicle a little
 // keeps the shoulder line square (radians).
 const SHOULDER_UP = 0.15;
+// The robot stands with its knees well bent (it balances better that way); a person
+// stands nearly straight. The avatar's hips are raised by this much (metres, robot
+// scale) and its legs re-solved so the feet stay exactly where they were.
+const STAND_TALL = 0.024;
 
 const _q = new THREE.Quaternion();
 const _q2 = new THREE.Quaternion();
@@ -217,6 +221,7 @@ export class VrmAvatar {
     const xp = this.sim.data.xpos, p = this.pelvis;
     _v.set(xp[3 * p], xp[3 * p + 1], xp[3 * p + 2]).sub(this.pelvisRest).applyQuaternion(this.B).divideScalar(this.scale);
     this.byName.hips.node.position.copy(this.hipsRest).add(_v);
+    this.straightenLegs();
 
     // Blink now and then.
     this.time += dt;
@@ -227,6 +232,43 @@ export class VrmAvatar {
       if (t >= 0.15) this.blinkAt = this.time + 2 + Math.random() * 4;
     }
     this.vrm.update(dt);
+  }
+
+  // Raise the hips and re-solve each leg (two-bone IK) so the feet keep their place
+  // and orientation: the knees straighten, and the bend stays in the same plane.
+  straightenLegs() {
+    const lift = STAND_TALL / this.scale;
+    if (!lift) return;
+    const hips = this.byName.hips;
+    for (const side of ["left", "right"]) {
+      const th = this.byName[side + "UpperLeg"], sh = this.byName[side + "LowerLeg"], ft = this.byName[side + "Foot"];
+      if (!th || !sh || !ft) continue;
+      // Forward kinematics before the lift (model frame, avatar units).
+      const A = th.node.position.clone().applyQuaternion(hips.world).add(hips.node.position);
+      const u = sh.node.position.clone().applyQuaternion(th.world);
+      const v = ft.node.position.clone().applyQuaternion(sh.world);
+      const T = A.clone().add(u).add(v); // the foot stays here
+      A.y += lift;
+      const a = u.length(), b = v.length();
+      const d = T.clone().sub(A);
+      const dist = THREE.MathUtils.clamp(d.length(), Math.abs(a - b) + 1e-4, (a + b) * 0.995);
+      // Knee: change the angle between thigh and shin to reach that distance.
+      const n = new THREE.Vector3().crossVectors(u, v);
+      if (n.lengthSq() < 1e-10) n.set(1, 0, 0).applyQuaternion(hips.world);
+      n.normalize();
+      const cur = Math.acos(THREE.MathUtils.clamp(-u.dot(v) / (a * b), -1, 1));
+      const want = Math.acos(THREE.MathUtils.clamp((a * a + b * b - dist * dist) / (2 * a * b), -1, 1));
+      const knee = new THREE.Quaternion().setFromAxisAngle(n, cur - want);
+      // Hip: swing the whole leg so the foot lands on the target.
+      const reach = u.clone().add(v.clone().applyQuaternion(knee)).normalize();
+      const hip = new THREE.Quaternion().setFromUnitVectors(reach, d.normalize());
+      th.world.premultiply(hip);
+      sh.world.premultiply(knee).premultiply(hip);
+      th.node.quaternion.copy(_q.copy(hips.world).invert().multiply(th.world));
+      sh.node.quaternion.copy(_q.copy(th.world).invert().multiply(sh.world));
+      ft.node.quaternion.copy(_q.copy(sh.world).invert().multiply(ft.world));
+    }
+    hips.node.position.y += lift;
   }
 
   // A person keeps their head level while the body sways, turns it toward what they
