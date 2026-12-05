@@ -12,7 +12,8 @@ no server, no Python, no GPU needed.
 
 | Move | What it is | Source |
 |---|---|---|
-| Walk | steerable walking with natural arm swing | Unitree `unitree_rl_lab` |
+| Walk | steerable walking; stands still when you stop, and steps to catch itself when pushed | [holosoma](https://github.com/amazon-far/holosoma) (Amazon FAR) |
+| Walk (Unitree) | Unitree's walking policy; keeps stepping in place when stopped | Unitree `unitree_rl_lab` |
 | Waltz, Violin, Jump, Long dance (2 min) | motion-capture clips tracked by RL ([BeyondMimic](https://github.com/HybridRobotics/whole_body_tracking)) | [RoboJuDo](https://github.com/HansZ8/RoboJuDo) |
 | Dance 102, Gangnam Style | motion-capture dances tracked by RL | Unitree `unitree_rl_lab` |
 
@@ -110,8 +111,8 @@ the existing ones, then list the move in that robot's `config.json`.
 Observation terms you can use:
 
 - `base_ang_vel`, `base_lin_vel`, `projected_gravity`
-- `velocity_command`
-- `joint_pos_rel`, `joint_vel`, `last_action`, `gait_phase`
+- `velocity_command`, or `command_lin_vel` + `command_ang_vel` (holosoma)
+- `joint_pos_rel`, `joint_vel`, `last_action`, `gait_phase`, `foot_phase_sin` / `foot_phase_cos` (holosoma's per-foot gait clock, set from `foot_phase.period`; both feet share a phase at zero command, which means "stand still")
 - `motion_command`, `motion_anchor_pos_b`, `motion_anchor_ori_b`
 
 Each term takes an optional `scale` and `history`. Policies exported by IsaacLab, `unitree_rl_lab`

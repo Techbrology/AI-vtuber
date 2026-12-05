@@ -57,7 +57,7 @@ export class PolicyController {
     this.target = Float64Array.from(this.defaultPos);
     this.lastAction = new Float32Array(n);
 
-    this.isLocomotion = spec.observation.some((t) => t.term === "velocity_command");
+    this.isLocomotion = spec.observation.some((t) => /^(velocity_command|command_lin_vel)$/.test(t.term));
     this.motion = spec.motion ?? null;
     if (csv) this.setupCsvMotion(csv);
     this.obsSize = spec.observation.reduce((s, t) => s + this.termSize(t) * (t.history ?? 1), 0);
@@ -117,6 +117,8 @@ export class PolicyController {
   // ------------------------------------------------------------------ lifecycle
   async start() {
     this.step = 0;
+    this.footPhase = [0, Math.PI];
+    this.standing = false;
     this.lastAction.fill(0);
     this.runner.reset();
     if (this.motion) {
@@ -152,7 +154,8 @@ export class PolicyController {
       case "projected_gravity": case "velocity_command": return 3;
       case "motion_anchor_ori_b": return 6;
       case "joint_pos_rel": case "joint_vel": case "last_action": return this.n;
-      case "gait_phase": return 2;
+      case "gait_phase": case "command_lin_vel": case "foot_phase_sin": case "foot_phase_cos": return 2;
+      case "command_ang_vel": return 1;
       default: throw new Error(`Unknown observation term "${t.term}"`);
     }
   }
@@ -187,11 +190,7 @@ export class PolicyController {
         case "base_lin_vel": x = qrot(qconj(bq), [v[bv], v[bv + 1], v[bv + 2]]); break;
         case "base_ang_vel": x = [v[bv + 3], v[bv + 4], v[bv + 5]]; break; // body frame for free joints
         case "projected_gravity": x = qrot(qconj(bq), [0, 0, -1]); break;
-        case "velocity_command": {
-          const r = spec.command_range;
-          x = [0, 1, 2].map((i) => (r ? Math.min(r.max[i], Math.max(r.min[i], sim.command[i])) : sim.command[i]));
-          break;
-        }
+        case "velocity_command": x = this.clampedCommand(); break;
         case "joint_pos_rel": x = Array.from(this.qadr, (a, k) => q[a] - this.defaultPos[k]); break;
         case "joint_vel": x = Array.from(this.dadr, (a) => v[a]); break;
         case "last_action": x = Array.from(this.lastAction); break;
@@ -200,6 +199,10 @@ export class PolicyController {
           x = [Math.sin(2 * Math.PI * phase), Math.cos(2 * Math.PI * phase)];
           break;
         }
+        case "command_lin_vel": x = this.clampedCommand().slice(0, 2); break;
+        case "command_ang_vel": x = this.clampedCommand().slice(2); break;
+        case "foot_phase_sin": x = this.footPhase.map(Math.sin); break;
+        case "foot_phase_cos": x = this.footPhase.map(Math.cos); break;
         default: throw new Error(`Unknown observation term "${t.term}"`);
       }
       const s = t.scale;
@@ -207,6 +210,29 @@ export class PolicyController {
       if (x.length !== this.termSize(t)) throw new Error(`term ${t.term}: size ${x.length}`);
       return x;
     });
+  }
+
+  clampedCommand() {
+    const r = this.spec.command_range, c = this.sim.command;
+    return [0, 1, 2].map((i) => (r ? Math.min(r.max[i], Math.max(r.min[i], c[i])) : c[i]));
+  }
+
+  // Per-foot gait clock (holosoma): left and right half a cycle apart while walking.
+  // At zero command both feet get the same phase, which the policy was trained to read
+  // as "stand still"; walking restarts from the initial phases.
+  advanceFootPhase() {
+    const fp = this.spec.foot_phase;
+    if (!fp) return;
+    const dphi = (2 * Math.PI * this.spec.step_dt) / fp.period;
+    this.footPhase = this.footPhase.map((p) => ((((p + dphi + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI);
+    const c = this.clampedCommand();
+    if (Math.hypot(c[0], c[1]) < 0.01 && Math.abs(c[2]) < 0.01) {
+      this.footPhase = [Math.PI, Math.PI];
+      this.standing = true;
+    } else if (this.standing) {
+      this.footPhase = [0, Math.PI];
+      this.standing = false;
+    }
   }
 
   // One policy step: observe, run the network, update the PD targets.
@@ -225,6 +251,7 @@ export class PolicyController {
       this.lastAction[k] = a[k];
       this.target[k] = a[k] * this.actionScale[k] + this.actionOffset[k];
     }
+    this.advanceFootPhase();
     this.step++;
   }
 
