@@ -57,7 +57,7 @@ npm run build
 | `Q` `E` / ← → | turn |
 | `Space` | stop |
 | drag the robot | pull it with a spring (it will try to keep its balance) |
-| drag elsewhere / scroll | orbit / zoom |
+| drag elsewhere / scroll | orbit around the character / zoom (the camera follows it, and swings back to it on reset) |
 | `1`–`9` / Moves panel | switch move (walk, waltz, violin, dances, jump) |
 | Clips panel | play a test motion clip (see below) |
 | `P` | random shove |
@@ -142,7 +142,7 @@ Observation terms you can use:
 Each term takes an optional `scale` and `history`. Policies exported by IsaacLab, `unitree_rl_lab`
 or BeyondMimic map onto these directly.
 
-`stance` (both walks): while standing, if the feet have slid or been dragged too wide, too narrow
+`stance` (used by `walk`): while standing, if the feet have slid or been dragged too wide, too narrow
 or staggered, the robot takes a couple of seconds of steps in place to get them back under itself.
 `avatar_stand_tall` sets how much vrm.html straightens the avatar's knees for that walk.
 

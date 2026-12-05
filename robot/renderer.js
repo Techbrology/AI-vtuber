@@ -27,6 +27,7 @@ export class RobotView {
     this.controls = new OrbitControls(this.camera, renderer.domElement);
     this.controls.target.set(0, 0.6, 0);
     this.controls.enableDamping = true;
+    this.controls.enablePan = false; // always orbit around the character
     this.controls.maxPolarAngle = Math.PI * 0.495;
     this.controls.minDistance = 0.6;
     this.controls.maxDistance = 12;
@@ -52,7 +53,7 @@ export class RobotView {
     scene.add(this.world);
 
     this.follow = true;
-    this._lastFollow = null;
+    this.recenter = false; // set on reset: glide back to the robot even if follow is off
     this.geoms = [];
 
     window.addEventListener("resize", () => this.resize());
@@ -161,16 +162,19 @@ export class RobotView {
     // Camera / shadow follow the robot root (Z-up -> Y-up).
     const [x, y] = sim.rootPosition();
     const root = new THREE.Vector3(x, sim.cfg.camera_target_height ?? 0.6, -y);
-    // Hold the camera still while the user drags the robot, so the grab target stays put.
-    if (this.follow && !sim.perturb) {
-      if (this._lastFollow) {
-        const delta = root.clone().sub(this._lastFollow);
-        delta.y = 0;
-        this.controls.target.add(delta);
-        this.camera.position.add(delta);
-      }
+    // The camera orbits the character: its pivot glides to the robot (quickly, so it
+    // also swings back after a reset) and the camera moves along, keeping the user's
+    // angle and zoom. Held still while the user drags the robot, so the grab stays put.
+    const now = performance.now();
+    const dt = Math.min(0.25, (now - (this._lastFollowTime ?? now)) / 1000);
+    this._lastFollowTime = now;
+    if ((this.follow || this.recenter) && !sim.perturb) {
+      const off = root.clone().sub(this.controls.target);
+      if (off.length() < 0.005) this.recenter = false;
+      const delta = off.multiplyScalar(1 - Math.exp(-dt * 10));
+      this.controls.target.add(delta);
+      this.camera.position.add(delta);
     }
-    this._lastFollow = root;
     this.sun.position.set(root.x + 3, 6, root.z + 2);
     this.sun.target.position.set(root.x, 0, root.z);
   }

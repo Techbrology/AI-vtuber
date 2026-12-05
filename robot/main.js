@@ -165,7 +165,6 @@ async function main() {
   pauseBtn.onclick = togglePause;
   $("follow").onchange = (e) => {
     view.follow = e.target.checked;
-    view._lastFollow = null;
   };
 
   // Ramp the command toward its target so key presses feel smooth.
@@ -332,7 +331,7 @@ async function main() {
     await sim.reset();
     avatarApi?.avatar?.resetSprings();
     stop();
-    view._lastFollow = null;
+    view.recenter = true;
     fallenSince = null;
   }
 
