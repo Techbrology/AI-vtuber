@@ -119,6 +119,7 @@ export class PolicyController {
     this.step = 0;
     this.footPhase = [0, Math.PI];
     this.standing = false;
+    this.resettleUntil = 0;
     this._armTargets = null;
     this.lastAction.fill(0);
     this.runner.reset();
@@ -227,13 +228,40 @@ export class PolicyController {
     const dphi = (2 * Math.PI * this.spec.step_dt) / fp.period;
     this.footPhase = this.footPhase.map((p) => ((((p + dphi + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI);
     const c = this.clampedCommand();
-    if (Math.hypot(c[0], c[1]) < 0.01 && Math.abs(c[2]) < 0.01) {
+    const still = Math.hypot(c[0], c[1]) < 0.01 && Math.abs(c[2]) < 0.01;
+    const time = this.sim.time;
+    if (still && time < this.resettleUntil) {
+      // Stepping in place to put the feet back under the body (see stanceOff).
+    } else if (still && this.standing && this.stanceOff()) {
+      this.resettleUntil = time + (this.spec.stance?.resettle_time ?? 2);
+      this.footPhase = [0, Math.PI];
+      this.standing = false;
+    } else if (still) {
       this.footPhase = [Math.PI, Math.PI];
       this.standing = true;
     } else if (this.standing) {
       this.footPhase = [0, Math.PI];
       this.standing = false;
     }
+  }
+
+  // When standing, the policy holds its feet wherever they are: they can slowly slide
+  // apart, or stay where someone dragged them. Report when the stance is off (feet too
+  // wide, too narrow or one ahead of the other) so the robot steps back into place.
+  stanceOff() {
+    const st = this.spec.stance;
+    if (!st) return false;
+    const { sim } = this;
+    this._feet ??= st.feet.map((n) => sim.bodyNames.indexOf(n));
+    const x = sim.data.xpos, q = sim.baseQuat(), P = sim.rootBody;
+    const yaw = Math.atan2(2 * (q[0] * q[3] + q[1] * q[2]), 1 - 2 * (q[2] * q[2] + q[3] * q[3]));
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    const [l, r] = this._feet.map((b) => {
+      const dx = x[3 * b] - x[3 * P], dy = x[3 * b + 1] - x[3 * P + 1];
+      return [c * dx + s * dy, -s * dx + c * dy];
+    });
+    const w = l[1] - r[1];
+    return w < st.width_range[0] || w > st.width_range[1] || Math.abs(l[0] - r[0]) > st.stagger_tolerance;
   }
 
   // Some walking policies hold the arms still. Replace their arm targets with a natural

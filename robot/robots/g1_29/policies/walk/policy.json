@@ -244,5 +244,17 @@
   "elbow_forward": 0.5,
   "breathe": 0.03,
   "smooth": 0.35
+ },
+ "stance": {
+  "feet": [
+   "left_ankle_roll_link",
+   "right_ankle_roll_link"
+  ],
+  "width_range": [
+   0.16,
+   0.34
+  ],
+  "stagger_tolerance": 0.08,
+  "resettle_time": 2.0
  }
 }
