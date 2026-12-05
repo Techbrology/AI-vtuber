@@ -28,7 +28,7 @@ const SIDE = (s) => {
   const L = (n) => `${side}_${n}_link`;
   const V = (n) => side + n;
   return [
-    [V("UpperLeg"), L("hip_yaw"), [L("hip_yaw"), L("knee")], "hips"],
+    [V("UpperLeg"), L("hip_yaw"), [L("hip_pitch"), L("knee")], "hips"],
     [V("LowerLeg"), L("knee"), [L("knee"), L("ankle_roll")], V("UpperLeg")],
     [V("Foot"), L("ankle_roll"), null, V("LowerLeg")],
     [V("Shoulder"), "torso_link", null, "chest"],
