@@ -1,27 +1,28 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta name="robot-version" content="7bb61cd249" />
+    <meta name="robot-version" content="106741a0d2" />
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Robot locomotion – MuJoCo + RL policy in the browser</title>
     <script type="importmap">
       {
         "imports": {
-          "three": "./robot/vendor/three/three.module.min.js?v=7bb61cd249",
+          "three": "./robot/vendor/three/three.module.min.js?v=106741a0d2",
           "three/addons/": "./robot/vendor/three/addons/",
-          "./robot/assets.js": "./robot/assets.js?v=7bb61cd249",
-          "./robot/controller.js": "./robot/controller.js?v=7bb61cd249",
-          "./robot/main.js": "./robot/main.js?v=7bb61cd249",
-          "./robot/policies.js": "./robot/policies.js?v=7bb61cd249",
-          "./robot/quat.js": "./robot/quat.js?v=7bb61cd249",
-          "./robot/renderer.js": "./robot/renderer.js?v=7bb61cd249",
-          "./robot/sim.js": "./robot/sim.js?v=7bb61cd249",
-          "./robot/vendor/mujoco/mujoco.js": "./robot/vendor/mujoco/mujoco.js?v=7bb61cd249",
-          "./robot/vendor/onnxruntime/ort.wasm.bundle.min.mjs": "./robot/vendor/onnxruntime/ort.wasm.bundle.min.mjs?v=7bb61cd249",
-          "./robot/vendor/three-vrm/three-vrm.module.min.js": "./robot/vendor/three-vrm/three-vrm.module.min.js?v=7bb61cd249",
-          "./robot/vendor/three/three.module.min.js": "./robot/vendor/three/three.module.min.js?v=7bb61cd249",
-          "./robot/vrm-overlay.js": "./robot/vrm-overlay.js?v=7bb61cd249"
+          "./robot/assets.js": "./robot/assets.js?v=106741a0d2",
+          "./robot/clips.js": "./robot/clips.js?v=106741a0d2",
+          "./robot/controller.js": "./robot/controller.js?v=106741a0d2",
+          "./robot/main.js": "./robot/main.js?v=106741a0d2",
+          "./robot/policies.js": "./robot/policies.js?v=106741a0d2",
+          "./robot/quat.js": "./robot/quat.js?v=106741a0d2",
+          "./robot/renderer.js": "./robot/renderer.js?v=106741a0d2",
+          "./robot/sim.js": "./robot/sim.js?v=106741a0d2",
+          "./robot/vendor/mujoco/mujoco.js": "./robot/vendor/mujoco/mujoco.js?v=106741a0d2",
+          "./robot/vendor/onnxruntime/ort.wasm.bundle.min.mjs": "./robot/vendor/onnxruntime/ort.wasm.bundle.min.mjs?v=106741a0d2",
+          "./robot/vendor/three-vrm/three-vrm.module.min.js": "./robot/vendor/three-vrm/three-vrm.module.min.js?v=106741a0d2",
+          "./robot/vendor/three/three.module.min.js": "./robot/vendor/three/three.module.min.js?v=106741a0d2",
+          "./robot/vrm-overlay.js": "./robot/vrm-overlay.js?v=106741a0d2"
         }
       }
     </script>
@@ -65,7 +66,7 @@
       button.on { background: #1f2933; color: #fff; border-color: #1f2933; }
       .check { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: #3e4c59; }
 
-      #help { left: 12px; bottom: 12px; max-width: 330px; color: #3e4c59; }
+      #help { right: 12px; bottom: 12px; max-width: 330px; color: #3e4c59; }
       #help b { color: #1f2933; }
       kbd {
         font: 11px ui-monospace, Menlo, Consolas, monospace;
@@ -99,6 +100,12 @@
       #move-progress { height: 4px; border-radius: 2px; background: #e4e7eb; margin-top: 8px; overflow: hidden; }
       #move-progress div { height: 100%; width: 0; background: #e8590c; }
       #move-desc { color: #52606d; font-size: 12px; margin-top: 6px; min-height: 16px; }
+      #clips { margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(15, 23, 42, 0.1); }
+      #clips h2 small { font-weight: normal; color: #7b8794; }
+      #clips select { font: inherit; width: 100%; }
+      .clip-row { display: flex; gap: 6px; margin-top: 6px; }
+      .clip-row select { flex: 1; }
+      #clip-status { color: #52606d; font-size: 12px; margin-top: 6px; }
       .other-robot { display: block; margin-top: 10px; font-size: 12px; color: #52606d; }
       #fallen {
         position: fixed; left: 50%; top: 18px; transform: translateX(-50%);
@@ -117,6 +124,18 @@
       <div id="move-list"></div>
       <div id="move-progress"><div></div></div>
       <div id="move-desc"></div>
+      <div id="clips">
+        <h2>Clips <small>(test motions)</small></h2>
+        <select id="clip-select" title="Motion clips: two full-length dances plus 40 LAFAN1 motion-capture clips"></select>
+        <div class="clip-row">
+          <select id="clip-mode">
+            <option value="exact" title="Pose copied straight from the clip, no physics. Never falls.">Exact</option>
+            <option value="physics" title="An AI tracker follows the clip with full physics. Hard clips can fall.">Physics</option>
+          </select>
+          <button id="clip-play">Play</button>
+        </div>
+        <div id="clip-status">Or drop a G1 .csv clip on the page.</div>
+      </div>
       <a class="other-robot" id="other-robot" href="#"></a>
     </div>
 
@@ -148,6 +167,6 @@
 
     <div id="fallen" class="panel">The robot fell over. Press <kbd>R</kbd> to reset.</div>
 
-    <script type="module" src="./robot/main.js?v=7bb61cd249"></script>
+    <script type="module" src="./robot/main.js?v=106741a0d2"></script>
   </body>
 </html>

@@ -27,7 +27,7 @@ export async function createRunner(spec, baseUrl) {
 
 // ------------------------------------------------------------------ ONNX
 let ortPromise = null;
-function loadOrt() {
+export function loadOrt() {
   ortPromise ??= (async () => {
     const ort = await import("./vendor/onnxruntime/ort.wasm.bundle.min.mjs");
     ort.env.wasm.numThreads = 1; // no cross-origin isolation needed

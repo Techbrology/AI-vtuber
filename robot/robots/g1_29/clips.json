@@ -1,0 +1,251 @@
+{
+ "tracker": "tracker/tracker.onnx",
+ "note": "LAFAN1 clips (Ubisoft La Forge, CC BY-NC-ND 4.0; retargeted to G1 by Unitree) are downloaded from Hugging Face when played, not stored here.",
+ "groups": [
+  {
+   "label": "This robot's dances (full length)",
+   "clips": [
+    {
+     "name": "Gangnam Style",
+     "url": "policies/gangnam_style/G1_gangnam_style_V01.bvh_60hz.csv",
+     "fps": 60
+    },
+    {
+     "name": "Dance 102",
+     "url": "policies/dance_102/G1_Take_102.bvh_60hz.csv",
+     "fps": 60
+    }
+   ]
+  },
+  {
+   "label": "LAFAN1 \u2013 dance",
+   "clips": [
+    {
+     "name": "dance1 #1",
+     "url": "https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/resolve/main/g1/dance1_subject1.csv",
+     "fps": 30
+    },
+    {
+     "name": "dance1 #2",
+     "url": "https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/resolve/main/g1/dance1_subject2.csv",
+     "fps": 30
+    },
+    {
+     "name": "dance1 #3",
+     "url": "https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/resolve/main/g1/dance1_subject3.csv",
+     "fps": 30
+    },
+    {
+     "name": "dance2 #1",
+     "url": "https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/resolve/main/g1/dance2_subject1.csv",
+     "fps": 30
+    },
+    {
+     "name": "dance2 #2",
+     "url": "https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/resolve/main/g1/dance2_subject2.csv",
+     "fps": 30
+    },
+    {
+     "name": "dance2 #3",
+     "url": "https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/resolve/main/g1/dance2_subject3.csv",
+     "fps": 30
+    },
+    {
+     "name": "dance2 #4",
+     "url": "https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/resolve/main/g1/dance2_subject4.csv",
+     "fps": 30
+    },
+    {
+     "name": "dance2 #5",
+     "url": "https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/resolve/main/g1/dance2_subject5.csv",
+     "fps": 30
+    }
+   ]
+  },
+  {
+   "label": "LAFAN1 \u2013 fight & sports",
+   "clips": [
+    {
+     "name": "fight1 #2",
+     "url": "https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/resolve/main/g1/fight1_subject2.csv",
+     "fps": 30
+    },
+    {
+     "name": "fight1 #3",
+     "url": "https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/resolve/main/g1/fight1_subject3.csv",
+     "fps": 30
+    },
+    {
+     "name": "fight1 #5",
+     "url": "https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/resolve/main/g1/fight1_subject5.csv",
+     "fps": 30
+    },
+    {
+     "name": "fightAndSports1 #1",
+     "url": "https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/resolve/main/g1/fightAndSports1_subject1.csv",
+     "fps": 30
+    },
+    {
+     "name": "fightAndSports1 #4",
+     "url": "https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/resolve/main/g1/fightAndSports1_subject4.csv",
+     "fps": 30
+    }
+   ]
+  },
+  {
+   "label": "LAFAN1 \u2013 jump",
+   "clips": [
+    {
+     "name": "jumps1 #1",
+     "url": "https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/resolve/main/g1/jumps1_subject1.csv",
+     "fps": 30
+    },
+    {
+     "name": "jumps1 #2",
+     "url": "https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/resolve/main/g1/jumps1_subject2.csv",
+     "fps": 30
+    },
+    {
+     "name": "jumps1 #5",
+     "url": "https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/resolve/main/g1/jumps1_subject5.csv",
+     "fps": 30
+    }
+   ]
+  },
+  {
+   "label": "LAFAN1 \u2013 run",
+   "clips": [
+    {
+     "name": "run1 #2",
+     "url": "https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/resolve/main/g1/run1_subject2.csv",
+     "fps": 30
+    },
+    {
+     "name": "run1 #5",
+     "url": "https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/resolve/main/g1/run1_subject5.csv",
+     "fps": 30
+    },
+    {
+     "name": "run2 #1",
+     "url": "https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/resolve/main/g1/run2_subject1.csv",
+     "fps": 30
+    },
+    {
+     "name": "run2 #4",
+     "url": "https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/resolve/main/g1/run2_subject4.csv",
+     "fps": 30
+    },
+    {
+     "name": "sprint1 #2",
+     "url": "https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/resolve/main/g1/sprint1_subject2.csv",
+     "fps": 30
+    },
+    {
+     "name": "sprint1 #4",
+     "url": "https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/resolve/main/g1/sprint1_subject4.csv",
+     "fps": 30
+    }
+   ]
+  },
+  {
+   "label": "LAFAN1 \u2013 walk",
+   "clips": [
+    {
+     "name": "walk1 #1",
+     "url": "https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/resolve/main/g1/walk1_subject1.csv",
+     "fps": 30
+    },
+    {
+     "name": "walk1 #2",
+     "url": "https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/resolve/main/g1/walk1_subject2.csv",
+     "fps": 30
+    },
+    {
+     "name": "walk1 #5",
+     "url": "https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/resolve/main/g1/walk1_subject5.csv",
+     "fps": 30
+    },
+    {
+     "name": "walk2 #1",
+     "url": "https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/resolve/main/g1/walk2_subject1.csv",
+     "fps": 30
+    },
+    {
+     "name": "walk2 #3",
+     "url": "https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/resolve/main/g1/walk2_subject3.csv",
+     "fps": 30
+    },
+    {
+     "name": "walk2 #4",
+     "url": "https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/resolve/main/g1/walk2_subject4.csv",
+     "fps": 30
+    },
+    {
+     "name": "walk3 #1",
+     "url": "https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/resolve/main/g1/walk3_subject1.csv",
+     "fps": 30
+    },
+    {
+     "name": "walk3 #2",
+     "url": "https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/resolve/main/g1/walk3_subject2.csv",
+     "fps": 30
+    },
+    {
+     "name": "walk3 #3",
+     "url": "https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/resolve/main/g1/walk3_subject3.csv",
+     "fps": 30
+    },
+    {
+     "name": "walk3 #4",
+     "url": "https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/resolve/main/g1/walk3_subject4.csv",
+     "fps": 30
+    },
+    {
+     "name": "walk3 #5",
+     "url": "https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/resolve/main/g1/walk3_subject5.csv",
+     "fps": 30
+    },
+    {
+     "name": "walk4 #1",
+     "url": "https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/resolve/main/g1/walk4_subject1.csv",
+     "fps": 30
+    }
+   ]
+  },
+  {
+   "label": "LAFAN1 \u2013 fall & get up",
+   "clips": [
+    {
+     "name": "fallAndGetUp1 #1",
+     "url": "https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/resolve/main/g1/fallAndGetUp1_subject1.csv",
+     "fps": 30
+    },
+    {
+     "name": "fallAndGetUp1 #4",
+     "url": "https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/resolve/main/g1/fallAndGetUp1_subject4.csv",
+     "fps": 30
+    },
+    {
+     "name": "fallAndGetUp1 #5",
+     "url": "https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/resolve/main/g1/fallAndGetUp1_subject5.csv",
+     "fps": 30
+    },
+    {
+     "name": "fallAndGetUp2 #2",
+     "url": "https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/resolve/main/g1/fallAndGetUp2_subject2.csv",
+     "fps": 30
+    },
+    {
+     "name": "fallAndGetUp2 #3",
+     "url": "https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/resolve/main/g1/fallAndGetUp2_subject3.csv",
+     "fps": 30
+    },
+    {
+     "name": "fallAndGetUp3 #1",
+     "url": "https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset/resolve/main/g1/fallAndGetUp3_subject1.csv",
+     "fps": 30
+    }
+   ]
+  }
+ ]
+}

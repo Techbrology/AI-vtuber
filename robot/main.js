@@ -122,6 +122,7 @@ async function main() {
       outputs[el.id].textContent = Number(el.value).toFixed(2);
     });
   sim.onPolicyChange(sim.controllerName, sim.controller);
+  setupClips(sim, enqueue);
 
   const keys = new Set();
   const moveKeys = {
@@ -338,6 +339,72 @@ async function main() {
   requestAnimationFrame(frame);
 }
 
+// ------------------------------------------------------------------ motion clips
+// Play any G1 motion clip: exactly (no physics) or with the physics tracker.
+// A G1 .csv dropped on the page is played the same way.
+async function setupClips(sim, enqueue) {
+  const sel = $("clip-select"), mode = $("clip-mode"), play = $("clip-play"), status = $("clip-status");
+  if (!sel) return;
+  let cfg;
+  try {
+    cfg = await fetchJson(new URL("clips.json", sim.baseUrl));
+  } catch {
+    $("clips").style.display = "none";
+    return;
+  }
+  const entries = [];
+  for (const g of cfg.groups) {
+    const og = document.createElement("optgroup");
+    og.label = g.label;
+    for (const c of g.clips) {
+      const o = document.createElement("option");
+      o.value = entries.length;
+      o.textContent = c.name;
+      og.appendChild(o);
+      entries.push({ ...c, url: new URL(c.url, sim.baseUrl).href });
+    }
+    sel.appendChild(og);
+  }
+  const clipsMod = import("./clips.js");
+  const cache = new Map();
+
+  async function run(entry) {
+    play.disabled = true;
+    const physics = mode.value === "physics";
+    status.textContent = `Loading ${entry.name}…`;
+    try {
+      const { loadClip, ClipPlayer, TrackerController } = await clipsMod;
+      const key = entry.bytes ? null : entry.url;
+      let clip = key && cache.get(key);
+      if (!clip) {
+        clip = await loadClip(sim, entry);
+        if (key) cache.set(key, clip);
+      }
+      if (physics) status.textContent = "Loading the motion tracker (23 MB, once)…";
+      const ctrl = physics
+        ? await TrackerController.create(sim, clip, new URL(cfg.tracker, sim.baseUrl).href)
+        : new ClipPlayer(sim, clip);
+      await enqueue(() => sim.playClip(ctrl));
+      status.textContent = `${entry.name} · ${clip.seconds.toFixed(1)} s · ${physics ? "physics" : "exact"}`;
+    } catch (e) {
+      console.error(e);
+      status.textContent = `Couldn't play ${entry.name}: ${e.message}`;
+    } finally {
+      play.disabled = false;
+    }
+  }
+  play.onclick = () => run(entries[sel.value]);
+
+  window.addEventListener("dragover", (e) => e.preventDefault());
+  window.addEventListener("drop", async (e) => {
+    const file = e.dataTransfer?.files?.[0];
+    if (!file || !/\.csv$/i.test(file.name)) return;
+    e.preventDefault();
+    const fps = Number(prompt(`Frames per second of ${file.name}?`, "30")) || 30;
+    run({ name: file.name, bytes: new Uint8Array(await file.arrayBuffer()), fps });
+  });
+}
+
 // ------------------------------------------------------------------ VRM avatar
 // Loads the avatar, wires up its panel (robot look, avatar on/off) and lets a .vrm file
 // be dropped onto the page to swap avatars.
@@ -360,7 +427,7 @@ async function setupAvatar(sim, view) {
   window.addEventListener("drop", async (e) => {
     e.preventDefault();
     const file = e.dataTransfer?.files?.[0];
-    if (!file) return;
+    if (!file || !/\.vrm$/i.test(file.name)) return;
     if (status) status.textContent = `Loading ${file.name}…`;
     try {
       const next = await VrmAvatar.load(await file.arrayBuffer(), sim, view);

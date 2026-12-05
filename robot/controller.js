@@ -119,6 +119,7 @@ export class PolicyController {
     this.step = 0;
     this.footPhase = [0, Math.PI];
     this.standing = false;
+    this._armTargets = null;
     this.lastAction.fill(0);
     this.runner.reset();
     if (this.motion) {
@@ -235,6 +236,35 @@ export class PolicyController {
     }
   }
 
+  // Some walking policies hold the arms still. Replace their arm targets with a natural
+  // swing: each arm follows the opposite leg's hip angle (so it stays in step), the
+  // elbow bends more on the forward swing, and a slow sway keeps the arms alive when
+  // standing. Smoothed so the arms never snap. The policy keeps its balance with it
+  // (checked: walking, turning, stopping and 120 N shoves).
+  swingArms(cfg) {
+    const q = this.sim.data.qpos;
+    const idx = (this._armIdx ??= Object.fromEntries(this.spec.joints.map((j, k) => [j, k])));
+    const at = (j) => q[this.qadr[idx[j]]];
+    const mean = (at("left_hip_pitch_joint") + at("right_hip_pitch_joint")) / 2;
+    const breathe = (cfg.breathe ?? 0.03) * Math.sin(2 * Math.PI * 0.25 * this.sim.time);
+    const want = {};
+    for (const [side, opp, sign] of [["left", "right", 1], ["right", "left", -1]]) {
+      const swing = (cfg.gain ?? 0.7) * (at(`${opp}_hip_pitch_joint`) - mean);
+      want[`${side}_shoulder_pitch_joint`] = (cfg.shoulder_pitch ?? 0.15) + swing + breathe;
+      want[`${side}_shoulder_roll_joint`] = sign * ((cfg.shoulder_roll ?? 0.12) + 0.02 * Math.abs(swing));
+      want[`${side}_elbow_joint`] = (cfg.elbow ?? 0.45) + (cfg.elbow_forward ?? 0.5) * Math.max(0, -swing) + 0.1 * Math.max(0, swing);
+      want[`${side}_wrist_roll_joint`] = 0;
+    }
+    const a = cfg.smooth ?? 0.35;
+    this._armTargets ??= {};
+    for (const [j, v] of Object.entries(want)) {
+      const k = idx[j];
+      if (k === undefined) continue;
+      const prev = this._armTargets[j] ?? this.target[k];
+      this.target[k] = this._armTargets[j] = prev + a * (v - prev);
+    }
+  }
+
   // One policy step: observe, run the network, update the PD targets.
   async control() {
     const terms = await this.currentTerms();
@@ -251,6 +281,7 @@ export class PolicyController {
       this.lastAction[k] = a[k];
       this.target[k] = a[k] * this.actionScale[k] + this.actionOffset[k];
     }
+    if (this.spec.arm_swing) this.swingArms(this.spec.arm_swing);
     this.advanceFootPhase();
     this.step++;
   }

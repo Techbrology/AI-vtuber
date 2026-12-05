@@ -6,6 +6,7 @@
 
 import loadMujoco from "./vendor/mujoco/mujoco.js";
 import { PolicyController } from "./controller.js";
+import { qyaw } from "./quat.js";
 import { fetchBytes, fetchJson, isEmbedded } from "./assets.js";
 
 // Path of the wasm file relative to the page (used by the standalone build).
@@ -126,6 +127,11 @@ export class RobotSim {
     this.baseQ = model.jnt_qposadr[free];
     this.baseD = model.jnt_dofadr[free];
     this.actuatedJointNames = this.jointNames.filter((_, j) => j !== free);
+    // Model-order addresses of the actuated joints (motion clips use this order).
+    const ids = this.actuatedJointNames.map((n) => this.jointIndex.get(n));
+    this.jointQ = Int32Array.from(ids, (j) => model.jnt_qposadr[j]);
+    this.jointD = Int32Array.from(ids, (j) => model.jnt_dofadr[j]);
+    this.jointAct = Int32Array.from(ids, (j) => this.actuatorForJoint.get(j) ?? -1);
     this.rootBody = this.bodyNames.indexOf(cfg.root_body ?? this.bodyNames[1]);
     this.anchorBody = this.bodyNames.indexOf(cfg.anchor_body ?? cfg.root_body ?? this.bodyNames[1]);
 
@@ -190,12 +196,38 @@ export class RobotSim {
     const ctrl = this.controller;
     await ctrl.control();
     const n = Math.max(1, Math.round(ctrl.spec.step_dt / this.cfg.sim_dt));
+    if (ctrl.kinematic) {
+      // Exact clip playback: the clip sets the pose, no physics.
+      this.data.time += n * this.cfg.sim_dt;
+      this.mj.mj_forward(this.model, this.data);
+      if (ctrl.done && this.controller === ctrl) await this.finishClip();
+      return;
+    }
     for (let s = 0; s < n; s++) {
       ctrl.applyPD();
       this.applyExternalForces();
       this.mj.mj_step(this.model, this.data);
     }
     if (ctrl.done && this.controller === ctrl) await this.setPolicy(this.cfg.default_policy);
+  }
+
+  // Play a motion clip controller (see clips.js). It hands back to walking when done.
+  async playClip(ctrl) {
+    await ctrl.start();
+    this.controller = ctrl;
+    this.controllerName = ctrl.name;
+    this.onPolicyChange?.(ctrl.name, ctrl);
+  }
+
+  // After exact playback the robot may be mid-air or crouched: stand it up where it is.
+  async finishClip() {
+    const q = this.data.qpos, b = this.baseQ;
+    const x = q[b], y = q[b + 1], yaw = qyaw(this.baseQuat());
+    this.resetState();
+    q[b] = x; q[b + 1] = y;
+    for (let c = 0; c < 4; c++) q[b + 3 + c] = yaw[c];
+    this.mj.mj_forward(this.model, this.data);
+    await this.setPolicy(this.cfg.default_policy);
   }
 
   // ---------------------------------------------------------------- frames
@@ -218,6 +250,7 @@ export class RobotSim {
   }
 
   hasFallen() {
+    if (this.controller?.kinematic) return false;
     const q = this.data.qpos, b = this.baseQ;
     const x = q[b + 4], y = q[b + 5];
     return 1 - 2 * (x * x + y * y) < 0.3; // body z-axis . world z

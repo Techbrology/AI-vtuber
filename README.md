@@ -56,6 +56,7 @@ npm run build
 | drag the robot | pull it with a spring (it will try to keep its balance) |
 | drag elsewhere / scroll | orbit / zoom |
 | `1`–`9` / Moves panel | switch move (walk, waltz, violin, dances, jump) |
+| Clips panel | play a test motion clip (see below) |
 | `P` | random shove |
 | `R` | reset |
 | `.` | pause |
@@ -65,6 +66,25 @@ The sliders set a steady velocity command; held keys override them.
 URL options:
 - `?policy=onnx` runs the ONNX version of the policy through onnxruntime-web, loaded from the jsDelivr CDN.
 - `?robot=path/to/folder/` loads a different robot folder.
+
+### Clips (test motions)
+
+The Clips panel under Moves plays motion clips without a policy trained for each one:
+
+- **Exact** writes the clip's pose into the robot every frame, with no physics. It never falls, so
+  it is the best way to check how an avatar looks in a motion. At the end the robot is stood up
+  where it stopped and goes back to walking.
+- **Physics** has a general motion tracker (ProtoMotions' G1 tracker, `robot/robots/g1_29/tracker/`)
+  follow the clip with full physics. Walks, runs and many dances work; fast fights, jumps and
+  falls usually knock it over.
+
+The list (`robot/robots/g1_29/clips.json`) has the two full-length Unitree dances plus 40 LAFAN1
+clips (dance, fight, jump, run, walk, fall and get up). LAFAN1 is CC BY-NC-ND, so those clips are
+downloaded from Hugging Face when played instead of being stored here. Dropping any G1 `.csv` clip
+on the page plays it too: one row per frame of root xyz, root quaternion xyzw, then the 29 joint
+angles in model order.
+
+The single-file build leaves out the 23 MB tracker, so there only Exact works.
 
 ### How it works
 
@@ -94,6 +114,7 @@ robot/controller.js         generic policy controller: observations, history, mo
 robot/policies.js           network runners: ONNX (onnxruntime-web) and plain-JS LSTM/MLP
 robot/quat.js               quaternion helpers
 robot/vrm-overlay.js        VRM avatar retargeting (vrm.html)
+robot/clips.js              motion clips: CSV loading, exact playback, physics tracker
 vrm.html                    page: VRM avatar on the simulated robot
 robot/renderer.js           three.js scene built from the MuJoCo model (any MJCF)
 robot/assets.js             loads files from the embedded bundle, or over fetch()
@@ -117,6 +138,11 @@ Observation terms you can use:
 
 Each term takes an optional `scale` and `history`. Policies exported by IsaacLab, `unitree_rl_lab`
 or BeyondMimic map onto these directly.
+
+`arm_swing` (used by `walk`): the holosoma walk policy holds the arms still, so the controller
+swings them itself, opposite the legs, with a slow breathing motion when standing. It only changes
+the arm joint targets, and the policy keeps balancing. Keys: `gain`, `shoulder_pitch`,
+`shoulder_roll`, `elbow`, `elbow_forward`, `breathe`, `smooth`.
 
 ## VRM avatar driven by the robot (`vrm.html`)
 

@@ -79,7 +79,10 @@ const code = bundle.outputFiles[0].text.replace(/<\/script/gi, "<\\/script");
 //    Big optional policies are left out to keep the file small; the hosted robot.html
 //    still has them. Their names are removed from the embedded robot config too.
 const SKIP_POLICIES = { "robot/robots/g1_29": ["dance"] };
-const SKIP_FILES = new Set(["robot/robots/g1/policies/walk/motion_lstm.onnx"]);
+const SKIP_FILES = new Set([
+  "robot/robots/g1/policies/walk/motion_lstm.onnx",
+  "robot/robots/g1_29/tracker/tracker.onnx", // 23 MB; the Physics clip mode fetches it when served
+]);
 const assets = {};
 let rawBytes = 0, packedBytes = 0;
 function addFile(file, data = fs.readFileSync(file)) {

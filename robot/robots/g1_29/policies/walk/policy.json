@@ -235,5 +235,14 @@
   {
    "term": "foot_phase_sin"
   }
- ]
+ ],
+ "arm_swing": {
+  "gain": 0.7,
+  "shoulder_pitch": 0.15,
+  "shoulder_roll": 0.12,
+  "elbow": 0.45,
+  "elbow_forward": 0.5,
+  "breathe": 0.03,
+  "smooth": 0.35
+ }
 }
