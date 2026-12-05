@@ -92,6 +92,8 @@ robot/sim.js                MuJoCo loading (MJCF + meshes -> MEMFS), physics, po
 robot/controller.js         generic policy controller: observations, history, motion clips, PD
 robot/policies.js           network runners: ONNX (onnxruntime-web) and plain-JS LSTM/MLP
 robot/quat.js               quaternion helpers
+robot/vrm-overlay.js        VRM avatar retargeting (vrm.html)
+vrm.html                    page: VRM avatar on the simulated robot
 robot/renderer.js           three.js scene built from the MuJoCo model (any MJCF)
 robot/assets.js             loads files from the embedded bundle, or over fetch()
 robot/robots/g1_29/         full-body G1: config.json, MJCF, meshes, policies/<move>/
@@ -115,26 +117,24 @@ Observation terms you can use:
 Each term takes an optional `scale` and `history`. Policies exported by IsaacLab, `unitree_rl_lab`
 or BeyondMimic map onto these directly.
 
-### Next: VRM overlay
+## VRM avatar driven by the robot (`vrm.html`)
 
-`window.robotApp.sim` exposes what's needed to drive an avatar:
-
-- `sim.bodyPoses()`: world position and quaternion of every robot link (MuJoCo Z-up)
-- `sim.jointAngles()`: joint angles by name
-
-The plan is to load the VRM (`texatan.vrm`) with `@pixiv/three-vrm` next to the robot, then
-retarget each frame:
+Same simulation and moves as `robot.html`, but you see `texatan.vrm` instead of the robot. Every
+frame, each robot link's rotation is copied onto the matching VRM bone (`robot/vrm-overlay.js`,
+using [`@pixiv/three-vrm`](https://github.com/pixiv/three-vrm) 3.6, MIT):
 
 | robot link | VRM bone |
 |---|---|
 | `pelvis` | `hips` (position + rotation) |
-| `*_hip_*` | `leftUpperLeg` / `rightUpperLeg` |
-| `*_knee_link` | `leftLowerLeg` / `rightLowerLeg` |
-| `*_ankle_*` | `leftFoot` / `rightFoot` |
-| `torso_link` | `spine` / `chest` |
-| `*_shoulder_*` | `leftUpperArm` / `rightUpperArm` |
-| `*_elbow_link` | `leftLowerArm` / `rightLowerArm` |
-| `*_wrist_*` | `leftHand` / `rightHand` |
+| `pelvis` / `torso_link` (half-way) | `spine` |
+| `torso_link` | `chest` |
+| `*_hip_yaw_link`, `*_knee_link`, `*_ankle_roll_link` | upper leg, lower leg, foot |
+| `*_shoulder_yaw_link`, `*_elbow_link`, `*_wrist_yaw_link` | upper arm, lower arm, hand |
 
-The VRM's limb lengths should be scaled to the G1 (hip-to-ground ≈ 0.77 m). The full-body robot
-moves its arms and waist too, so the whole avatar can follow the dances.
+- A calibration found at load time turns the VRM's T-pose into the robot's zero pose (arms down,
+  forearms forward), so any VRM 1.0 or 0.x humanoid works.
+- The avatar is scaled to the robot's hip height and its hips follow the pelvis, so it stands
+  exactly where the robot does. Hair and clothes use the VRM's spring bones, and it blinks.
+- The Avatar panel hides the robot, or shows it see-through or solid underneath.
+- Drop any `.vrm` file onto the page to swap avatars, or open `vrm.html?avatar=<url>`.
+- Dragging the avatar pulls the (hidden) robot.

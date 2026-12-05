@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta name="robot-version" content="eb93592da3" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>VRM avatar driven by a simulated robot – MuJoCo + RL in the browser</title>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "./robot/vendor/three/three.module.min.js?v=eb93592da3",
+          "three/addons/": "./robot/vendor/three/addons/",
+          "./robot/assets.js": "./robot/assets.js?v=eb93592da3",
+          "./robot/controller.js": "./robot/controller.js?v=eb93592da3",
+          "./robot/main.js": "./robot/main.js?v=eb93592da3",
+          "./robot/policies.js": "./robot/policies.js?v=eb93592da3",
+          "./robot/quat.js": "./robot/quat.js?v=eb93592da3",
+          "./robot/renderer.js": "./robot/renderer.js?v=eb93592da3",
+          "./robot/sim.js": "./robot/sim.js?v=eb93592da3",
+          "./robot/vendor/mujoco/mujoco.js": "./robot/vendor/mujoco/mujoco.js?v=eb93592da3",
+          "./robot/vendor/onnxruntime/ort.wasm.bundle.min.mjs": "./robot/vendor/onnxruntime/ort.wasm.bundle.min.mjs?v=eb93592da3",
+          "./robot/vendor/three-vrm/three-vrm.module.min.js": "./robot/vendor/three-vrm/three-vrm.module.min.js?v=eb93592da3",
+          "./robot/vendor/three/three.module.min.js": "./robot/vendor/three/three.module.min.js?v=eb93592da3",
+          "./robot/vrm-overlay.js": "./robot/vrm-overlay.js?v=eb93592da3"
+        }
+      }
+    </script>
+    <style>
+      html, body { height: 100%; margin: 0; }
+      body {
+        font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        color: #1f2933;
+        background: #dfe6ee;
+        overflow: hidden;
+      }
+      #app { position: fixed; inset: 0; }
+      #app canvas { display: block; touch-action: none; }
+
+      .panel {
+        position: fixed;
+        background: rgba(255, 255, 255, 0.88);
+        border: 1px solid rgba(15, 23, 42, 0.1);
+        border-radius: 12px;
+        box-shadow: 0 6px 24px rgba(15, 23, 42, 0.08);
+        backdrop-filter: blur(8px);
+        padding: 12px 14px;
+      }
+      #controls { top: 12px; right: 12px; width: 250px; }
+      #controls h1 { font-size: 14px; margin: 0 0 2px; }
+      #controls .sub { color: #52606d; font-size: 12px; margin-bottom: 10px; }
+      .row { display: grid; grid-template-columns: 62px 1fr 44px; align-items: center; gap: 6px; margin: 6px 0; }
+      .row label { color: #3e4c59; }
+      .row output { text-align: right; font-variant-numeric: tabular-nums; color: #52606d; }
+      input[type="range"] { width: 100%; }
+      .buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+      button {
+        font: inherit;
+        padding: 5px 10px;
+        border-radius: 7px;
+        border: 1px solid rgba(15, 23, 42, 0.18);
+        background: #fff;
+        cursor: pointer;
+      }
+      button:hover { background: #f1f5f9; }
+      button.on { background: #1f2933; color: #fff; border-color: #1f2933; }
+      .check { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: #3e4c59; }
+
+      #help { left: 12px; bottom: 12px; max-width: 330px; color: #3e4c59; }
+      #help b { color: #1f2933; }
+      kbd {
+        font: 11px ui-monospace, Menlo, Consolas, monospace;
+        padding: 1px 5px;
+        border: 1px solid rgba(15, 23, 42, 0.2);
+        border-bottom-width: 2px;
+        border-radius: 4px;
+        background: #fff;
+      }
+      #stats {
+        left: 12px; top: 12px;
+        font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace;
+        color: #3e4c59;
+        white-space: pre;
+      }
+      #loading {
+        position: fixed; inset: 0;
+        display: grid; place-items: center;
+        background: #dfe6ee;
+        font-size: 15px; color: #3e4c59;
+        z-index: 10;
+      }
+      #loading.error { color: #b42318; white-space: pre-wrap; padding: 24px; text-align: left; font-family: ui-monospace, monospace; font-size: 13px; }
+      #moves { left: 12px; top: 140px; width: 230px; }
+      #moves h2 { font-size: 13px; margin: 0 0 8px; }
+      #move-list { display: grid; gap: 5px; }
+      #move-list button { text-align: left; display: flex; justify-content: space-between; align-items: center; }
+      #move-list button small { color: #7b8794; font-size: 11px; }
+      #move-list button.on small { color: #cbd2d9; }
+      #move-list button.loading { opacity: 0.6; }
+      #move-progress { height: 4px; border-radius: 2px; background: #e4e7eb; margin-top: 8px; overflow: hidden; }
+      #move-progress div { height: 100%; width: 0; background: #e8590c; }
+      #move-desc { color: #52606d; font-size: 12px; margin-top: 6px; min-height: 16px; }
+      .other-robot { display: block; margin-top: 10px; font-size: 12px; color: #52606d; }
+      #avatar { top: 322px; right: 12px; width: 250px; }
+      #avatar h2 { font-size: 13px; margin: 0 0 6px; }
+      #avatar select { font: inherit; margin-left: 6px; }
+      #avatar-status { color: #52606d; font-size: 12px; margin-top: 8px; }
+      #fallen {
+        position: fixed; left: 50%; top: 18px; transform: translateX(-50%);
+        display: none;
+      }
+    </style>
+  </head>
+  <body data-avatar="texatan.vrm">
+    <div id="app"></div>
+    <div id="loading">Loading…</div>
+
+    <div id="stats" class="panel">…</div>
+
+    <div id="moves" class="panel">
+      <h2>Moves</h2>
+      <div id="move-list"></div>
+      <div id="move-progress"><div></div></div>
+      <div id="move-desc"></div>
+      <a class="other-robot" id="other-robot" href="#"></a>
+    </div>
+
+    <div id="controls" class="panel">
+      <h1 id="robot-name">Robot</h1>
+      <div class="sub">MuJoCo physics + RL policies, all running in your browser.</div>
+
+      <div class="row"><label for="vx">Forward</label><input id="vx" type="range" step="0.05" /><output for="vx"></output></div>
+      <div class="row"><label for="vy">Sideways</label><input id="vy" type="range" step="0.05" /><output for="vy"></output></div>
+      <div class="row"><label for="wz">Turn</label><input id="wz" type="range" step="0.05" /><output for="wz"></output></div>
+      <div class="row"><label for="speed">Sim speed</label><input id="speed" type="range" min="0.1" max="2" step="0.05" value="1" /><output for="speed"></output></div>
+
+      <div class="buttons">
+        <button id="stop" title="Zero the velocity command (Space)">Stop</button>
+        <button id="push" title="Random shove (P)">Push</button>
+        <button id="reset" title="Reset (R)">Reset</button>
+        <button id="pause" title="Pause (.)">Pause</button>
+      </div>
+      <label class="check"><input id="follow" type="checkbox" checked /> Camera follows robot</label>
+      <label class="check"><input id="autoreset" type="checkbox" checked /> Auto-reset after a fall</label>
+    </div>
+
+    <div id="avatar" class="panel">
+      <h2>Avatar</h2>
+      <label class="check"><input id="show-avatar" type="checkbox" checked /> Show avatar</label>
+      <label class="check">Robot
+        <select id="robot-look">
+          <option value="hidden">hidden</option>
+          <option value="ghost">see-through</option>
+          <option value="solid">solid</option>
+        </select>
+      </label>
+      <div id="avatar-status">Drop a .vrm file on the page to swap avatars.</div>
+    </div>
+
+    <div id="help" class="panel">
+      <b>Walk:</b> <kbd>W</kbd><kbd>S</kbd> forward/back, <kbd>A</kbd><kbd>D</kbd> sideways,
+      <kbd>Q</kbd><kbd>E</kbd> turn (or arrow keys). <kbd>Space</kbd> stop.<br />
+      <b>Drag the avatar</b> to pull it around with a spring. Drag elsewhere to orbit, scroll to zoom.<br />
+      <kbd>1</kbd>–<kbd>9</kbd> pick a move · <kbd>P</kbd> push · <kbd>R</kbd> reset
+    </div>
+
+    <div id="fallen" class="panel">The robot fell over. Press <kbd>R</kbd> to reset.</div>
+
+    <script type="module" src="./robot/main.js?v=eb93592da3"></script>
+  </body>
+</html>

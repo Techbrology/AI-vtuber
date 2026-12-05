@@ -11,6 +11,8 @@ const ROBOTS = {
   "robot/robots/g1/": "Legs-only G1 (original)",
 };
 const robotUrl = params.get("robot") ?? "robot/robots/g1_29/";
+// vrm.html sets data-avatar="<file.vrm>" on <body>; ?avatar=<url> overrides it.
+const avatarUrl = params.get("avatar") ?? document.body.dataset.avatar;
 
 const loading = $("loading");
 const setStatus = (s) => (loading.textContent = s);
@@ -31,10 +33,11 @@ async function main() {
   const view = new RobotView($("app"));
   view.setModel(sim);
   view.sync(sim);
+  const avatarApi = avatarUrl ? await setupAvatar(sim, view) : null;
   loading.remove();
   $("robot-name").textContent = sim.cfg.name;
 
-  window.robotApp = { sim, view, THREE }; // handy for debugging / future VRM retargeting
+  window.robotApp = { sim, view, THREE, get avatar() { return avatarApi?.avatar; } };
 
   // Changes to the simulation (policy switch, reset) run between control steps,
   // never while a policy step is awaiting the network.
@@ -297,6 +300,7 @@ async function main() {
     fallenEl.style.display = fallenSince !== null && !$("autoreset").checked ? "block" : "none";
 
     view.sync(sim);
+    avatarApi?.avatar?.update(dt);
     updateSpringVisual();
     view.render();
 
@@ -325,10 +329,46 @@ async function main() {
 
   async function resetNow() {
     await sim.reset();
+    avatarApi?.avatar?.resetSprings();
     stop();
     view._lastFollow = null;
     fallenSince = null;
   }
 
   requestAnimationFrame(frame);
+}
+
+// ------------------------------------------------------------------ VRM avatar
+// Loads the avatar, wires up its panel (robot look, avatar on/off) and lets a .vrm file
+// be dropped onto the page to swap avatars.
+async function setupAvatar(sim, view) {
+  setStatus("Loading avatar…");
+  const { VrmAvatar, setRobotLook } = await import("./vrm-overlay.js");
+  const api = { avatar: await VrmAvatar.load(avatarUrl, sim, view) };
+  const look = $("robot-look");
+  const applyLook = () => setRobotLook(view, look?.value ?? "hidden");
+  if (look) look.onchange = applyLook;
+  applyLook();
+  const show = $("show-avatar");
+  if (show) show.onchange = () => (api.avatar.vrm.scene.visible = show.checked);
+
+  const status = $("avatar-status");
+  window.addEventListener("dragover", (e) => e.preventDefault());
+  window.addEventListener("drop", async (e) => {
+    e.preventDefault();
+    const file = e.dataTransfer?.files?.[0];
+    if (!file) return;
+    if (status) status.textContent = `Loading ${file.name}…`;
+    try {
+      const next = await VrmAvatar.load(await file.arrayBuffer(), sim, view);
+      api.avatar.dispose();
+      api.avatar = next;
+      if (show) next.vrm.scene.visible = show.checked;
+      if (status) status.textContent = file.name;
+    } catch (err) {
+      console.error(err);
+      if (status) status.textContent = `Couldn't load ${file.name}: ${err.message}`;
+    }
+  });
+  return api;
 }

@@ -19,7 +19,7 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const rel = (p) => path.relative(root, p).split(path.sep).join("/");
 
-// 0. Version-stamp robot.html.
+// 0. Version-stamp robot.html and vrm.html.
 const listFiles = (dir) =>
   fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
     e.isDirectory() ? listFiles(path.join(dir, e.name)) : [path.join(dir, e.name)]
@@ -28,8 +28,8 @@ const robotFiles = listFiles(path.join(root, "robot")).sort();
 const hash = crypto.createHash("sha256");
 for (const f of robotFiles) hash.update(rel(f)).update(fs.readFileSync(f));
 const version = hash.digest("hex").slice(0, 10);
-{
-  const htmlPath = path.join(root, "robot.html");
+for (const pageName of ["robot.html", "vrm.html"]) {
+  const htmlPath = path.join(root, pageName);
   let page = fs.readFileSync(htmlPath, "utf8");
   const modules = robotFiles.map(rel).filter((f) => /\.m?js$/.test(f) && !f.startsWith("robot/vendor/three/addons/"));
   const imports = {
@@ -43,7 +43,7 @@ const version = hash.digest("hex").slice(0, 10);
   page = page.replace("<head>", `<head>\n    <meta name="robot-version" content="${version}" />`);
   page = page.replace(/<script type="module" src="\.\/robot\/main\.js[^"]*"><\/script>/, `<script type="module" src="./robot/main.js?v=${version}"></script>`);
   fs.writeFileSync(htmlPath, page);
-  console.log(`Stamped robot.html with version ${version}`);
+  console.log(`Stamped ${pageName} with version ${version}`);
 }
 
 // 1. Bundle the app. Resolve the import map entries the way the browser would.
