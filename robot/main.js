@@ -352,6 +352,9 @@ async function setupAvatar(sim, view) {
   const show = $("show-avatar");
   if (show) show.onchange = () => (api.avatar.vrm.scene.visible = show.checked);
 
+  const lookCam = $("look-camera");
+  if (lookCam) lookCam.onchange = () => (api.avatar.lookAtCamera = lookCam.checked);
+
   const status = $("avatar-status");
   window.addEventListener("dragover", (e) => e.preventDefault());
   window.addEventListener("drop", async (e) => {
@@ -364,6 +367,7 @@ async function setupAvatar(sim, view) {
       api.avatar.dispose();
       api.avatar = next;
       if (show) next.vrm.scene.visible = show.checked;
+      if (lookCam) next.lookAtCamera = lookCam.checked;
       if (status) status.textContent = file.name;
     } catch (err) {
       console.error(err);

@@ -31,7 +31,8 @@ const SIDE = (s) => {
     [V("UpperLeg"), L("hip_yaw"), [L("hip_yaw"), L("knee")], "hips"],
     [V("LowerLeg"), L("knee"), [L("knee"), L("ankle_roll")], V("UpperLeg")],
     [V("Foot"), L("ankle_roll"), null, V("LowerLeg")],
-    [V("UpperArm"), L("shoulder_yaw"), [L("shoulder_yaw"), L("elbow")], "chest"],
+    [V("Shoulder"), "torso_link", null, "chest"],
+    [V("UpperArm"), L("shoulder_yaw"), [L("shoulder_yaw"), L("elbow")], V("Shoulder")],
     [V("LowerArm"), L("elbow"), [L("elbow"), L("wrist_roll")], V("UpperArm")],
     [V("Hand"), L("wrist_yaw"), [L("wrist_roll"), L("wrist_yaw")], V("LowerArm")],
   ];
@@ -51,10 +52,20 @@ const VRM_CHILD = {
   rightUpperArm: "rightLowerArm", rightLowerArm: "rightHand", rightHand: "rightMiddleProximal",
 };
 const FINGERS = ["Index", "Middle", "Ring", "Little"];
+// The robot's arms hang close to its body; the avatar's would sink into its sides and
+// pinch at the shoulders, so its arms are carried this far out to the side (radians).
+const ARM_OUT = 0.2;
+// Lowering a T-pose arm makes the shoulder slope down; lifting the clavicle a little
+// keeps the shoulder line square (radians).
+const SHOULDER_UP = 0.15;
 
 const _q = new THREE.Quaternion();
 const _q2 = new THREE.Quaternion();
 const _v = new THREE.Vector3();
+const _v2 = new THREE.Vector3();
+const _Y = new THREE.Vector3(0, 1, 0);
+const _Z = new THREE.Vector3(0, 0, 1);
+const _e = new THREE.Euler();
 
 export class VrmAvatar {
   // source: URL of a .vrm file, or its bytes (ArrayBuffer / Uint8Array).
@@ -135,12 +146,16 @@ export class VrmAvatar {
     for (const [bone, link, dir, parent] of MAP) {
       const node = h.getNormalizedBoneNode(bone);
       if (!node) continue;
-      const par = parent && (C[parent] ? parent : parent === "chest" ? "spine" : null);
+      const fallback = { chest: "spine", leftShoulder: "chest", rightShoulder: "chest" };
+      let par = parent;
+      while (par && !C[par]) par = fallback[par] ?? null;
       const c = par ? C[par].clone() : new THREE.Quaternion();
+      if (/Shoulder$/.test(bone)) c.premultiply(new THREE.Quaternion().setFromAxisAngle(_Z, bone.startsWith("left") ? SHOULDER_UP : -SHOULDER_UP));
       const child = VRM_CHILD[bone];
       if (dir && child && restPos(child)) {
         const from = restPos(child).sub(restPos(bone)).normalize().applyQuaternion(c);
         const to = p0[bodyId(dir[1])].clone().sub(p0[bodyId(dir[0])]).applyQuaternion(this.B).normalize();
+        if (/Arm|Hand/.test(bone)) to.applyAxisAngle(_Z, bone.startsWith("left") ? ARM_OUT : -ARM_OUT);
         c.premultiply(new THREE.Quaternion().setFromUnitVectors(from, to));
       }
       C[bone] = c;
@@ -161,6 +176,14 @@ export class VrmAvatar {
           this.node(side + f + seg)?.quaternion.setFromAxisAngle(new THREE.Vector3(0, 0, 1), sign * (0.25 + 0.15 * k)));
       this.node(side + "ThumbProximal")?.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -sign * 0.3);
     }
+
+    // Neck and head: the robot has neither, so they're animated here (see updateHead).
+    this.neck = this.node("neck");
+    this.head = this.node("head");
+    this.headWorld = new THREE.Quaternion();
+    this.headLook = new THREE.Quaternion();
+    this.lookAtCamera = true;
+    if (vrm.lookAt) vrm.lookAt.target = view.camera;
 
     this.blinkAt = 2;
     this.time = 0;
@@ -188,6 +211,8 @@ export class VrmAvatar {
       b.node.quaternion.copy(pw ? _q2.copy(pw).invert().multiply(b.world) : b.world);
     }
 
+    this.updateHead(dt);
+
     // Hips follow the pelvis (avatar units are scaled, so divide by the scale).
     const xp = this.sim.data.xpos, p = this.pelvis;
     _v.set(xp[3 * p], xp[3 * p + 1], xp[3 * p + 2]).sub(this.pelvisRest).applyQuaternion(this.B).divideScalar(this.scale);
@@ -204,8 +229,59 @@ export class VrmAvatar {
     this.vrm.update(dt);
   }
 
+  // A person keeps their head level while the body sways, turns it toward what they
+  // look at, and it lags a little behind quick body moves. So: take the chest's
+  // rotation, remove most of its lean (keep the heading), turn toward the camera,
+  // then follow that target with some lag. The neck takes part of the turn.
+  updateHead(dt) {
+    if (!this.head) return;
+    const chest = (this.byName.chest ?? this.byName.spine).world;
+    // Heading of the chest around the vertical axis.
+    _v.set(0, 0, 1).applyQuaternion(chest);
+    const yaw = Math.atan2(_v.x, _v.z);
+    const level = _q.setFromAxisAngle(_Y, yaw);
+    const target = _q2.copy(chest).slerp(level, 0.6);
+
+    // Turn toward the camera, within comfortable limits; the eyes do the rest.
+    let ly = 0, lp = 0;
+    if (this.lookAtCamera) {
+      const head = this.head.getWorldPosition(_v);
+      const cam = this.view.camera.getWorldPosition(_v2);
+      this.vrm.scene.worldToLocal(cam);
+      this.vrm.scene.worldToLocal(head);
+      cam.sub(head);
+      const rel = Math.atan2(cam.x, cam.z) - yaw;
+      const wrapped = Math.atan2(Math.sin(rel), Math.cos(rel));
+      // Only when the camera is in front of her; otherwise look ahead.
+      if (Math.abs(wrapped) < 1.9) {
+        ly = THREE.MathUtils.clamp(wrapped, -0.6, 0.6) * 0.7;
+        lp = THREE.MathUtils.clamp(-Math.atan2(cam.y, Math.hypot(cam.x, cam.z)), -0.35, 0.35) * 0.6;
+      }
+    }
+    // Slow idle drift, so the head is never perfectly still.
+    const t = this.time;
+    lp += 0.05 * Math.sin(t * 0.7) + 0.03 * Math.sin(t * 1.9 + 1);
+    ly += 0.06 * Math.sin(t * 0.43 + 2) + 0.03 * Math.sin(t * 1.3);
+    const lr = 0.04 * Math.sin(t * 0.57 + 4);
+    const k = 1 - Math.exp(-dt * 4);
+    this.headLook.slerp(new THREE.Quaternion().setFromEuler(_e.set(lp, ly, lr, "YXZ")), dt ? k : 1);
+    target.premultiply(level.clone().multiply(this.headLook).multiply(level.clone().invert()));
+
+    // Lag behind the target a little (snaps on the first frame).
+    this.headWorld.slerp(target, dt ? 1 - Math.exp(-dt * 8) : 1);
+
+    // Split between neck (40%) and head; bones in between keep the chest's rotation.
+    const chestInv = chest.clone().invert();
+    if (this.neck) {
+      const neckWorld = chest.clone().slerp(this.headWorld, 0.4);
+      this.neck.quaternion.copy(chestInv).multiply(neckWorld);
+      this.head.quaternion.copy(neckWorld.invert()).multiply(this.headWorld);
+    } else this.head.quaternion.copy(chestInv).multiply(this.headWorld);
+  }
+
   // Call after the robot is teleported (reset), so hair and clothes don't fly.
   resetSprings() {
+    this.headWorld.identity();
     this.update(0);
     this.vrm.springBoneManager?.reset?.();
   }
