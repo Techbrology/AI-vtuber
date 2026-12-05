@@ -19,8 +19,8 @@ export class RobotView {
     container.appendChild(renderer.domElement);
 
     const scene = (this.scene = new THREE.Scene());
-    scene.background = new THREE.Color(0xdfe6ee);
-    scene.fog = new THREE.Fog(0xdfe6ee, 8, 28);
+    scene.background = new THREE.Color(0x0f1318);
+    scene.fog = new THREE.Fog(0x0f1318, 8, 28);
 
     this.camera = new THREE.PerspectiveCamera(40, container.clientWidth / container.clientHeight, 0.05, 100);
     this.camera.position.set(2.2, 1.3, 2.6);
@@ -31,7 +31,7 @@ export class RobotView {
     this.controls.minDistance = 0.6;
     this.controls.maxDistance = 12;
 
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x8d9aa8, 1.4));
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x3a4450, 1.4));
     const sun = (this.sun = new THREE.DirectionalLight(0xffffff, 2.2));
     sun.position.set(3, 6, 2);
     sun.castShadow = true;
@@ -213,12 +213,12 @@ function makeGround() {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#c9d2dc";
+  ctx.fillStyle = "#1d232b";
   ctx.fillRect(0, 0, size, size);
-  ctx.fillStyle = "#bcc6d1";
+  ctx.fillStyle = "#181d24";
   ctx.fillRect(0, 0, size / 2, size / 2);
   ctx.fillRect(size / 2, size / 2, size / 2, size / 2);
-  ctx.strokeStyle = "rgba(90,105,125,0.35)";
+  ctx.strokeStyle = "rgba(140,160,185,0.18)";
   ctx.lineWidth = 3;
   ctx.strokeRect(0, 0, size, size);
   const tex = new THREE.CanvasTexture(canvas);

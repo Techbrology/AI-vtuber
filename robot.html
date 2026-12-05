@@ -1,37 +1,39 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta name="robot-version" content="106741a0d2" />
+    <meta name="robot-version" content="c7684b2393" />
+    <meta name="color-scheme" content="dark" />
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Robot locomotion – MuJoCo + RL policy in the browser</title>
     <script type="importmap">
       {
         "imports": {
-          "three": "./robot/vendor/three/three.module.min.js?v=106741a0d2",
+          "three": "./robot/vendor/three/three.module.min.js?v=c7684b2393",
           "three/addons/": "./robot/vendor/three/addons/",
-          "./robot/assets.js": "./robot/assets.js?v=106741a0d2",
-          "./robot/clips.js": "./robot/clips.js?v=106741a0d2",
-          "./robot/controller.js": "./robot/controller.js?v=106741a0d2",
-          "./robot/main.js": "./robot/main.js?v=106741a0d2",
-          "./robot/policies.js": "./robot/policies.js?v=106741a0d2",
-          "./robot/quat.js": "./robot/quat.js?v=106741a0d2",
-          "./robot/renderer.js": "./robot/renderer.js?v=106741a0d2",
-          "./robot/sim.js": "./robot/sim.js?v=106741a0d2",
-          "./robot/vendor/mujoco/mujoco.js": "./robot/vendor/mujoco/mujoco.js?v=106741a0d2",
-          "./robot/vendor/onnxruntime/ort.wasm.bundle.min.mjs": "./robot/vendor/onnxruntime/ort.wasm.bundle.min.mjs?v=106741a0d2",
-          "./robot/vendor/three-vrm/three-vrm.module.min.js": "./robot/vendor/three-vrm/three-vrm.module.min.js?v=106741a0d2",
-          "./robot/vendor/three/three.module.min.js": "./robot/vendor/three/three.module.min.js?v=106741a0d2",
-          "./robot/vrm-overlay.js": "./robot/vrm-overlay.js?v=106741a0d2"
+          "./robot/assets.js": "./robot/assets.js?v=c7684b2393",
+          "./robot/clips.js": "./robot/clips.js?v=c7684b2393",
+          "./robot/controller.js": "./robot/controller.js?v=c7684b2393",
+          "./robot/main.js": "./robot/main.js?v=c7684b2393",
+          "./robot/policies.js": "./robot/policies.js?v=c7684b2393",
+          "./robot/quat.js": "./robot/quat.js?v=c7684b2393",
+          "./robot/renderer.js": "./robot/renderer.js?v=c7684b2393",
+          "./robot/sim.js": "./robot/sim.js?v=c7684b2393",
+          "./robot/vendor/mujoco/mujoco.js": "./robot/vendor/mujoco/mujoco.js?v=c7684b2393",
+          "./robot/vendor/onnxruntime/ort.wasm.bundle.min.mjs": "./robot/vendor/onnxruntime/ort.wasm.bundle.min.mjs?v=c7684b2393",
+          "./robot/vendor/three-vrm/three-vrm.module.min.js": "./robot/vendor/three-vrm/three-vrm.module.min.js?v=c7684b2393",
+          "./robot/vendor/three/three.module.min.js": "./robot/vendor/three/three.module.min.js?v=c7684b2393",
+          "./robot/vrm-overlay.js": "./robot/vrm-overlay.js?v=c7684b2393"
         }
       }
     </script>
     <style>
+      :root { color-scheme: dark; }
       html, body { height: 100%; margin: 0; }
       body {
         font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-        color: #1f2933;
-        background: #dfe6ee;
+        color: #e5e9f0;
+        background: #0f1318;
         overflow: hidden;
       }
       #app { position: fixed; inset: 0; }
@@ -39,74 +41,76 @@
 
       .panel {
         position: fixed;
-        background: rgba(255, 255, 255, 0.88);
-        border: 1px solid rgba(15, 23, 42, 0.1);
+        background: rgba(22, 27, 34, 0.86);
+        border: 1px solid rgba(255, 255, 255, 0.08);
         border-radius: 12px;
-        box-shadow: 0 6px 24px rgba(15, 23, 42, 0.08);
+        box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
         backdrop-filter: blur(8px);
         padding: 12px 14px;
       }
       #controls { top: 12px; right: 12px; width: 250px; }
       #controls h1 { font-size: 14px; margin: 0 0 2px; }
-      #controls .sub { color: #52606d; font-size: 12px; margin-bottom: 10px; }
+      #controls .sub { color: #9aa5b1; font-size: 12px; margin-bottom: 10px; }
       .row { display: grid; grid-template-columns: 62px 1fr 44px; align-items: center; gap: 6px; margin: 6px 0; }
-      .row label { color: #3e4c59; }
-      .row output { text-align: right; font-variant-numeric: tabular-nums; color: #52606d; }
+      .row label { color: #c3cad3; }
+      .row output { text-align: right; font-variant-numeric: tabular-nums; color: #9aa5b1; }
       input[type="range"] { width: 100%; }
       .buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
       button {
         font: inherit;
         padding: 5px 10px;
         border-radius: 7px;
-        border: 1px solid rgba(15, 23, 42, 0.18);
-        background: #fff;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: #1c232c;
+        color: inherit;
         cursor: pointer;
       }
-      button:hover { background: #f1f5f9; }
-      button.on { background: #1f2933; color: #fff; border-color: #1f2933; }
-      .check { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: #3e4c59; }
+      button:hover { background: #26303b; }
+      button.on { background: #e5e9f0; color: #0f1318; border-color: #e5e9f0; }
+      .check { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: #c3cad3; }
 
-      #help { right: 12px; bottom: 12px; max-width: 330px; color: #3e4c59; }
-      #help b { color: #1f2933; }
+      #help { right: 12px; bottom: 12px; max-width: 330px; color: #c3cad3; }
+      #help b { color: #f5f7fa; }
       kbd {
         font: 11px ui-monospace, Menlo, Consolas, monospace;
         padding: 1px 5px;
-        border: 1px solid rgba(15, 23, 42, 0.2);
+        border: 1px solid rgba(255, 255, 255, 0.2);
         border-bottom-width: 2px;
         border-radius: 4px;
-        background: #fff;
+        background: #1c232c;
       }
       #stats {
         left: 12px; top: 12px;
         font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace;
-        color: #3e4c59;
+        color: #c3cad3;
         white-space: pre;
       }
       #loading {
         position: fixed; inset: 0;
         display: grid; place-items: center;
-        background: #dfe6ee;
-        font-size: 15px; color: #3e4c59;
+        background: #0f1318;
+        font-size: 15px; color: #9aa5b1;
         z-index: 10;
       }
-      #loading.error { color: #b42318; white-space: pre-wrap; padding: 24px; text-align: left; font-family: ui-monospace, monospace; font-size: 13px; }
+      #loading.error { color: #ff8a80; white-space: pre-wrap; padding: 24px; text-align: left; font-family: ui-monospace, monospace; font-size: 13px; }
       #moves { left: 12px; top: 140px; width: 230px; }
       #moves h2 { font-size: 13px; margin: 0 0 8px; }
       #move-list { display: grid; gap: 5px; }
       #move-list button { text-align: left; display: flex; justify-content: space-between; align-items: center; }
       #move-list button small { color: #7b8794; font-size: 11px; }
-      #move-list button.on small { color: #cbd2d9; }
+      #move-list button.on small { color: #52606d; }
       #move-list button.loading { opacity: 0.6; }
-      #move-progress { height: 4px; border-radius: 2px; background: #e4e7eb; margin-top: 8px; overflow: hidden; }
+      #move-progress { height: 4px; border-radius: 2px; background: #2a323c; margin-top: 8px; overflow: hidden; }
       #move-progress div { height: 100%; width: 0; background: #e8590c; }
-      #move-desc { color: #52606d; font-size: 12px; margin-top: 6px; min-height: 16px; }
-      #clips { margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(15, 23, 42, 0.1); }
+      #move-desc { color: #9aa5b1; font-size: 12px; margin-top: 6px; min-height: 16px; }
+      #clips { margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
       #clips h2 small { font-weight: normal; color: #7b8794; }
       #clips select { font: inherit; width: 100%; }
       .clip-row { display: flex; gap: 6px; margin-top: 6px; }
       .clip-row select { flex: 1; }
-      #clip-status { color: #52606d; font-size: 12px; margin-top: 6px; }
-      .other-robot { display: block; margin-top: 10px; font-size: 12px; color: #52606d; }
+      #clip-status { color: #9aa5b1; font-size: 12px; margin-top: 6px; }
+      a { color: #8ab4f8; }
+      .other-robot { display: block; margin-top: 10px; font-size: 12px; color: #9aa5b1; }
       #fallen {
         position: fixed; left: 50%; top: 18px; transform: translateX(-50%);
         display: none;
@@ -167,6 +171,6 @@
 
     <div id="fallen" class="panel">The robot fell over. Press <kbd>R</kbd> to reset.</div>
 
-    <script type="module" src="./robot/main.js?v=106741a0d2"></script>
+    <script type="module" src="./robot/main.js?v=c7684b2393"></script>
   </body>
 </html>
