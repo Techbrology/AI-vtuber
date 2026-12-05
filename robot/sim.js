@@ -158,9 +158,16 @@ export class RobotSim {
     return this.policies.get(name);
   }
 
+  // The walk to go back to after a dance or clip (and after a reset): the last
+  // walking move picked, or the robot's default.
+  get walkPolicy() {
+    return this._walkPolicy ?? this.cfg.default_policy;
+  }
+
   // Switch the active policy (the robot keeps its current state).
   async setPolicy(name) {
     const ctrl = await this.loadPolicy(name);
+    if (ctrl.isLocomotion) this._walkPolicy = name;
     await ctrl.start();
     this.controller = ctrl;
     this.controllerName = name;
@@ -184,7 +191,7 @@ export class RobotSim {
   async reset() {
     this.resetState();
     this.command.fill(0);
-    await this.setPolicy(this.cfg.default_policy);
+    await this.setPolicy(this.walkPolicy);
   }
 
   get time() {
@@ -208,7 +215,7 @@ export class RobotSim {
       this.applyExternalForces();
       this.mj.mj_step(this.model, this.data);
     }
-    if (ctrl.done && this.controller === ctrl) await this.setPolicy(this.cfg.default_policy);
+    if (ctrl.done && this.controller === ctrl) await this.setPolicy(this.walkPolicy);
   }
 
   // Play a motion clip controller (see clips.js). It hands back to walking when done.
@@ -227,7 +234,7 @@ export class RobotSim {
     q[b] = x; q[b + 1] = y;
     for (let c = 0; c < 4; c++) q[b + 3 + c] = yaw[c];
     this.mj.mj_forward(this.model, this.data);
-    await this.setPolicy(this.cfg.default_policy);
+    await this.setPolicy(this.walkPolicy);
   }
 
   // ---------------------------------------------------------------- frames

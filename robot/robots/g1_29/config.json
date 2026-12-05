@@ -47,7 +47,8 @@
   "gangnam_style",
   "jump",
   "dance",
-  "walk_unitree"
+  "walk_unitree",
+  "walk_mjlab"
  ],
  "command": {
   "min": [

@@ -237,8 +237,12 @@ export class VrmAvatar {
   // Raise the hips and re-solve each leg (two-bone IK) so the feet keep their place
   // and orientation: the knees straighten, and the bend stays in the same plane.
   straightenLegs() {
-    const lift = STAND_TALL / this.scale;
-    if (!lift) return;
+    // Each walk can set its own lift (policy.json "avatar_stand_tall"): one that already
+    // stands straight needs less. Eased so switching moves doesn't pop.
+    const want = this.sim.controller?.spec?.avatar_stand_tall ?? STAND_TALL;
+    this.standTall = this.standTall === undefined ? want : this.standTall + 0.05 * (want - this.standTall);
+    const lift = this.standTall / this.scale;
+    if (Math.abs(lift) < 1e-6) return;
     const hips = this.byName.hips;
     for (const side of ["left", "right"]) {
       const th = this.byName[side + "UpperLeg"], sh = this.byName[side + "LowerLeg"], ft = this.byName[side + "Foot"];

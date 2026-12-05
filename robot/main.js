@@ -82,7 +82,7 @@ async function main() {
     entry.b.classList.add("loading");
     try {
       await sim.loadPolicy(name); // download + compile outside the sim loop
-      if (name === sim.cfg.default_policy) sim.command.fill(0);
+      if ((await sim.loadPolicy(name)).isLocomotion) sim.command.fill(0);
       await enqueue(() => sim.setPolicy(name));
     } catch (e) {
       console.error(e);

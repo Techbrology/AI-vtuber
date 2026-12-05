@@ -199,6 +199,14 @@ export class PolicyController {
         case "gait_phase": {
           const phase = ((this.step * spec.step_dt) % t.period) / t.period;
           x = [Math.sin(2 * Math.PI * phase), Math.cos(2 * Math.PI * phase)];
+          // mjlab policies see a zero clock when told to stand still.
+          // If the feet are out of place (dragged, slid), keep the clock running for a
+          // moment so the robot steps back under itself.
+          if (t.still_zero !== undefined && Math.hypot(...this.clampedCommand()) < t.still_zero) {
+            const time = sim.time;
+            if (time >= this.resettleUntil && this.stanceOff()) this.resettleUntil = time + (spec.stance.resettle_time ?? 2);
+            if (time >= this.resettleUntil) x = [0, 0];
+          }
           break;
         }
         case "command_lin_vel": x = this.clampedCommand().slice(0, 2); break;
